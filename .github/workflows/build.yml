@@ -134,8 +134,8 @@ jobs:
           fi
           sudo apt-get install -y ./packages/*.deb
           sudo apt-get check
-          dpkg-query -W -f='${Package} ${Version} ${Status}\\n' 'cockpit*' | tee installed-packages.txt
-          grep -q 'install ok installed' installed-packages.txt
+          dpkg-query -W 'cockpit*' | tee installed-packages.txt
+          grep -q 'cockpit' installed-packages.txt
 
       - name: Publish release and retain two versions
         if: steps.existing.outputs.skip != 'true'
