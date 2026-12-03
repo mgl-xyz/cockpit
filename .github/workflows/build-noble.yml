@@ -129,14 +129,90 @@ jobs:
 
           cd "$builddir"
 
-          # Cockpit 373 uses import.meta.dirname, which requires Node.js >= 20.11.
-          # Ubuntu 24.04 ships Node.js 18, so use the current Node.js 24 LTS.
-          # esbuild itself is supplied by Ubuntu's Debian package under /usr/share/nodejs.
-          export NODE_PATH="/usr/share/nodejs${NODE_PATH:+:$NODE_PATH}"
+          # Cockpit 373 uses import.meta.dirname, so use the current Node.js 24 LTS.
+          # Noble's esbuild package may provide only the CLI binary; prefer a packaged
+          # JS module when present, otherwise install the exact upstream-pinned version.
           echo "Build Node.js: $(command -v node)"
           node --version
           node --input-type=module -e 'if (!import.meta.dirname) throw new Error("Node.js import.meta.dirname is unavailable")'
-          node -p "require.resolve('esbuild')"
+
+          system_esbuild="$(dpkg -L esbuild 2>/dev/null | grep -E '/esbuild/package.json
+          dpkg-buildpackage -us -uc -b -j"$(nproc)"
+          mkdir -p "$GITHUB_WORKSPACE/packages"
+          find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.deb' -exec cp -v {} "$GITHUB_WORKSPACE/packages/" \;
+          test -n "$(find "$GITHUB_WORKSPACE/packages" -maxdepth 1 -type f -name '*.deb' -print -quit)"
+
+      - name: Verify package metadata
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          for package in packages/*.deb; do
+            dpkg-deb --info "$package" >/dev/null
+            dpkg-deb --contents "$package" >/dev/null
+          done
+          dpkg-scanpackages packages /dev/null >/dev/null
+          ls -lh packages/
+
+      - name: Test installation and upgrade
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          set -euo pipefail
+          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[0].tagName // ""')"
+          if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then
+            mkdir previous-packages
+            gh release download "$previous" --repo "$GITHUB_REPOSITORY" --dir previous-packages --pattern '*.deb'
+            if compgen -G 'previous-packages/*.deb' >/dev/null; then
+              sudo apt-get install -y ./previous-packages/*.deb
+              echo "Installed previous release $previous for upgrade testing."
+            fi
+          fi
+          sudo apt-get install -y ./packages/*.deb
+          sudo apt-get check
+          dpkg-query -W 'cockpit*' | tee installed-packages.txt
+          grep -q 'cockpit' installed-packages.txt
+
+      - name: Publish release and retain two versions
+        if: steps.existing.outputs.skip != 'true' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "${TAG}-noble" packages/*.deb \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Cockpit $TAG for Ubuntu 24.04 (Noble)" \
+            --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 24.04 LTS (Noble). This release contains Noble packages only."
+
+          mapfile -t old_releases < <(
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
+              --json tagName,publishedAt \
+              --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
+          )
+          for old_tag in "${old_releases[@]}"; do
+            echo "Removing old release: $old_tag"
+            gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done
+
+          # GITHUB_TOKEN-created releases do not trigger release workflows.
+          # Dispatch the shared, atomic Pages publisher explicitly.
+          gh workflow run publish-apt.yml --repo "$GITHUB_REPOSITORY" --ref main
+ | head -n1 || true)"
+          if [ -n "$system_esbuild" ]; then
+            system_esbuild_root="$(dirname "$(dirname "$system_esbuild")")"
+            export NODE_PATH="$system_esbuild_root${NODE_PATH:+:$NODE_PATH}"
+          fi
+
+          if ! node -p "require.resolve('esbuild')" >/dev/null 2>&1; then
+            esbuild_version="$(node -p "require('./package.json').devDependencies.esbuild")"
+            test -n "$esbuild_version"
+            npm install --prefix "$RUNNER_TEMP/cockpit-esbuild" --no-save "esbuild@$esbuild_version"
+            export NODE_PATH="$RUNNER_TEMP/cockpit-esbuild/node_modules${NODE_PATH:+:$NODE_PATH}"
+          fi
+
+          echo "esbuild module: $(NODE_PATH="$NODE_PATH" node -p "require.resolve('esbuild')")"
 
           dpkg-buildpackage -us -uc -b -j"$(nproc)"
           mkdir -p "$GITHUB_WORKSPACE/packages"
