@@ -4,17 +4,16 @@ Unofficial Ubuntu packages built from the upstream [Cockpit](https://github.com/
 
 ## Scope
 
-- Ubuntu 26.04 LTS (Resolute) only for the first phase.
+- Ubuntu 24.04 LTS (Noble) and Ubuntu 26.04 LTS (Resolute), amd64.
 - Build from the official upstream release source tarballs; no Debian binary packages or mixed Debian repositories.
 - Publish generated `.deb` packages as GitHub Releases.
-- Retain only the newest two successful Cockpit releases.
-- Ubuntu 24.04 support will be added only after the 26.04 build, installation, and upgrade tests pass.
+- Retain the newest two successful releases independently for each Ubuntu series.
 
 ## Build and release
 
-GitHub Actions checks the upstream latest stable release daily, runs on pushes to `main`, and can also be started manually from the Actions tab. A release is published only after the package build, package metadata checks, and installation/upgrade tests succeed.
+Two independent GitHub Actions workflows check the upstream latest stable Cockpit release daily, run on pushes to `main`, and can also be started manually. Noble builds run on `ubuntu-24.04` and publish `*-noble` releases; Resolute builds run on `ubuntu-26.04` and publish `*-resolute` releases. Each series has its own concurrency group, build, installation/upgrade test, release history, and two-release retention policy. A failure in one series does not cancel or replace the other series' build or release.
 
-The build uses upstream Debian packaging with a narrowly scoped compatibility adjustment: add Ubuntu 26.04's `resolute` codename to the upstream stable-release list so Cockpit's multi-host feature is enabled. No system libraries or Ubuntu packages are replaced.
+Both builds use the official upstream source tarballs and upstream Debian packaging on the matching Ubuntu runner. The Resolute build applies the narrowly scoped upstream stable-release codename adjustment required for Ubuntu 26.04; Noble uses the upstream Noble packaging configuration. No system libraries or Ubuntu packages are replaced.
 
 ## APT repository
 
@@ -24,7 +23,7 @@ The intended APT repository address is:
 https://cockpit.mgl.xyz/
 ```
 
-This repository is hosted by GitHub Pages using the custom domain `cockpit.mgl.xyz` (configured in the repository's `CNAME` file). The signed APT publishing workflow builds an index from the newest two GitHub Releases, verifies that the checked-in public key matches `APT_GPG_PRIVATE_KEY`, signs `InRelease` and `Release.gpg`, and deploys the repository to Pages. The initial signed repository deployment has completed. See the [Chinese installation guide](docs/README.zh-CN.md) for setup and troubleshooting instructions.
+This repository is hosted by GitHub Pages using the custom domain `cockpit.mgl.xyz` (configured in the repository's `CNAME` file). The signed APT publishing workflow builds separate `dists/noble` and `dists/resolute` indexes from the newest two releases belonging to each series. Package files are stored under separate series-specific pool paths. It verifies that the checked-in public key matches `APT_GPG_PRIVATE_KEY`, signs each series' `InRelease` and `Release.gpg`, and deploys both suites together as one atomic GitHub Pages site update. The package builds and release histories remain independent; only the static-site deployment is shared. The initial signed repository deployment has completed. See the [Chinese installation guide](docs/README.zh-CN.md) for setup and troubleshooting instructions.
 
 Once it is live, the installation instructions will use Ubuntu's deb822 source format and a repository-specific GPG key:
 
@@ -39,7 +38,7 @@ sudo chmod 0644 /etc/apt/keyrings/cockpit-archive-keyring.asc
 sudo tee /etc/apt/sources.list.d/cockpit.sources >/dev/null <<'EOF'
 Types: deb
 URIs: https://cockpit.mgl.xyz/
-Suites: resolute
+Suites: noble  # Ubuntu 24.04; use resolute on Ubuntu 26.04
 Components: main
 Signed-By: /etc/apt/keyrings/cockpit-archive-keyring.asc
 EOF
@@ -55,7 +54,7 @@ sudo apt update
 sudo apt upgrade
 ```
 
-The repository will contain only packages built for Ubuntu 26.04 (Resolute), and its signed APT metadata will be verified with the dedicated key above. The key is scoped to this repository; it does not add a globally trusted APT signing key.
+The repository publishes only packages built for the matching Ubuntu series. Select `noble` on Ubuntu 24.04 or `resolute` on Ubuntu 26.04; never configure both suites on one machine. Each suite has independent package indexes and signed metadata. The key is scoped to this repository; it does not add a globally trusted APT signing key.
 
 ### Prefer this repository for all Cockpit packages
 
