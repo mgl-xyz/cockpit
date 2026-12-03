@@ -25,7 +25,7 @@ https://cockpit.mgl.xyz/
 
 This repository is hosted by GitHub Pages using the custom domain `cockpit.mgl.xyz` (configured in the repository's `CNAME` file). The signed APT publishing workflow builds separate `dists/noble` and `dists/resolute` indexes from the newest two releases belonging to each series. Package files are stored under separate series-specific pool paths. It verifies that the checked-in public key matches `APT_GPG_PRIVATE_KEY`, signs each series' `InRelease` and `Release.gpg`, and deploys both suites together as one atomic GitHub Pages site update. The package builds and release histories remain independent; only the static-site deployment is shared. The initial signed repository deployment has completed. See the [Chinese installation guide](docs/README.zh-CN.md) for setup and troubleshooting instructions.
 
-Once it is live, the installation instructions will use Ubuntu's deb822 source format and a repository-specific GPG key:
+Choose the suite for the installed Ubuntu release before creating the source file: use `noble` on Ubuntu 24.04 or `resolute` on Ubuntu 26.04. The example below is for Ubuntu 24.04. Use Ubuntu's deb822 source format and a repository-specific GPG key:
 
 ```bash
 sudo install -d -m 0755 /etc/apt/keyrings
@@ -38,7 +38,7 @@ sudo chmod 0644 /etc/apt/keyrings/cockpit-archive-keyring.asc
 sudo tee /etc/apt/sources.list.d/cockpit.sources >/dev/null <<'EOF'
 Types: deb
 URIs: https://cockpit.mgl.xyz/
-Suites: noble  # Ubuntu 24.04; use resolute on Ubuntu 26.04
+Suites: noble
 Components: main
 Signed-By: /etc/apt/keyrings/cockpit-archive-keyring.asc
 EOF
