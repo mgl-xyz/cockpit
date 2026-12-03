@@ -26,7 +26,7 @@ Additional projects such as NUT can be added without changing the APT client con
 ~~~bash
 sudo install -d -m 0755 /etc/apt/keyrings
 
-curl -fsSLo /etc/apt/keyrings/mgl-archive-keyring.asc \\
+curl -fsSLo /etc/apt/keyrings/mgl-archive-keyring.asc \
   https://mirrors.mgl.xyz/mgl-archive-keyring.asc
 sudo chmod 0644 /etc/apt/keyrings/mgl-archive-keyring.asc
 
