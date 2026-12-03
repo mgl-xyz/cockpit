@@ -62,13 +62,18 @@ jobs:
         run: |
           set -euo pipefail
           asset="cockpit-${TAG}.tar.xz"
-          url="$(gh api "repos/cockpit-project/cockpit/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$asset\") | .browser_download_url")"
+          node_asset="cockpit-node-${TAG}.tar.xz"
+          release_api="repos/cockpit-project/cockpit/releases/tags/$TAG"
+          url="$(gh api "$release_api" --jq ".assets[] | select(.name == \"$asset\") | .browser_download_url")"
+          node_url="$(gh api "$release_api" --jq ".assets[] | select(.name == \"$node_asset\") | .browser_download_url")"
           test -n "$url"
+          test -n "$node_url"
           curl --fail --location --retry 3 "$url" --output "$asset"
+          curl --fail --location --retry 3 "$node_url" --output "$node_asset"
           mkdir upstream
           tar -xJf "$asset" -C upstream --strip-components=1
           test -f upstream/tools/debian/control
-          echo "Downloaded $asset"
+          echo "Downloaded $asset and $node_asset"
 
       - name: Install upstream build dependencies
         if: steps.existing.outputs.skip != 'true'
@@ -88,6 +93,11 @@ jobs:
           builddir="$RUNNER_TEMP/cockpit-build"
           mkdir -p "$builddir"
           tar -xJf "cockpit-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
+          # The upstream release splits Node sources into a second tarball.
+          # Debian's rules expect this content in the source tree's node/ directory.
+          mkdir -p "$builddir/node"
+          tar -xJf "cockpit-node-${TAG}.tar.xz" --strip-components=1 -C "$builddir/node"
+          test -f "$builddir/node/package.json"
           cp -a "$builddir/tools/debian" "$builddir/debian"
 
           # Upstream enables the multi-host switcher on supported stable releases.
