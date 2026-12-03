@@ -2,12 +2,6 @@ name: Build Cockpit for Ubuntu 26.04
 
 on:
   workflow_dispatch:
-    inputs:
-      force:
-        description: Rebuild even if this upstream version is already published
-        required: false
-        type: boolean
-        default: false
   schedule:
     - cron: "17 4 * * *"
 
@@ -30,7 +24,8 @@ jobs:
       - name: Install build tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends             ca-certificates curl devscripts equivs git jq xz-utils
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates curl devscripts equivs git jq xz-utils
 
       - name: Resolve latest upstream release
         id: upstream
@@ -48,10 +43,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.upstream.outputs.tag }}
-          FORCE: ${{ inputs.force || 'false' }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "$FORCE" != "true" ]; then
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "Release $TAG is already published."
           else
