@@ -1,4 +1,4 @@
-name: Publish signed APT repository
+name: Publish signed MGL APT repository
 
 on:
   release:
@@ -11,14 +11,14 @@ permissions:
   id-token: write
 
 concurrency:
-  group: cockpit-apt-pages
+  group: mgl-apt-pages
   cancel-in-progress: false
 
 jobs:
   build-repository:
-    name: Build signed APT repository
+    name: Build signed multi-project APT repository
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -27,99 +27,91 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg ca-certificates curl
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg ca-certificates curl jq
 
-      - name: Download the latest two releases for each Ubuntu series
+      - name: Download latest retained releases for each project and Ubuntu series
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p _site/pool/main
           releases_json="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt,isDraft,isPrerelease)"
-          for suite in noble resolute; do
-            if [ "$suite" = "noble" ]; then
-              jq_filter='[.[] | select(.isDraft == false and .isPrerelease == false and (.tagName | endswith("-noble")))]'
-            else
-              # Unsuffixed releases are the legacy Resolute-only releases (e.g. 373).
-              jq_filter='[.[] | select(.isDraft == false and .isPrerelease == false and ((.tagName | endswith("-resolute")) or (.tagName | contains("-") | not)))]'
-            fi
-            mapfile -t tags < <(jq -r "$jq_filter | sort_by(.publishedAt) | reverse | .[0:2][] | .tagName" <<<"$releases_json")
-            if [ "${#tags[@]}" -eq 0 ]; then
-              echo "No releases found for $suite; skipping its index."
-              continue
-            fi
-            printf '%s\n' "${tags[@]}" | tee "$RUNNER_TEMP/selected-$suite.txt"
-            for tag in "${tags[@]}"; do
-              release_dir="$RUNNER_TEMP/releases/$suite/$tag"
-              mkdir -p "$release_dir"
-              gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
-                --dir "$release_dir" --pattern '*.deb'
-              if ! find "$release_dir" -maxdepth 1 -type f -name '*.deb' -print -quit | grep -q .; then
-                echo "Release $tag contains no Debian packages." >&2
-                exit 1
+          while IFS= read -r project; do
+            [ -n "$project" ] || continue
+            for suite in noble resolute; do
+              jq_filter='[.[] | select(.isDraft == false and .isPrerelease == false and (
+                (.tagName | startswith($project + "-") and endswith("-" + $suite))
+                or ($project == "cockpit" and $suite == "noble" and (.tagName | test("^[0-9].*-noble$")))
+                or ($project == "cockpit" and $suite == "resolute" and (.tagName | test("^[0-9]+$")))
+              ))]'
+              mapfile -t tags < <(jq -r --arg project "$project" --arg suite "$suite" "$jq_filter | sort_by(.publishedAt) | reverse | .[0:2][] | .tagName" <<<"$releases_json")
+              if [ "\${#tags[@]}" -eq 0 ]; then
+                echo "No releases found for $project/$suite; skipping."
+                continue
               fi
-              mkdir -p "_site/pool/main/$suite/$tag"
-              cp -v "$release_dir"/*.deb "_site/pool/main/$suite/$tag/"
+              for tag in "\${tags[@]}"; do
+                release_dir="$RUNNER_TEMP/releases/$project/$suite/$tag"
+                package_dir="_site/pool/main/$suite/$project/$tag"
+                mkdir -p "$release_dir" "$package_dir"
+                gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$release_dir" --pattern '*.deb'
+                if ! find "$release_dir" -maxdepth 1 -type f -name '*.deb' -print -quit | grep -q .; then
+                  echo "Release $tag contains no Debian packages." >&2
+                  exit 1
+                fi
+                cp -v "$release_dir"/*.deb "$package_dir/"
+              done
             done
-          done
+          done < <(jq -r '.projects[].id' packages.json)
 
-      - name: Generate independent package indexes and Release metadata
+      - name: Generate Ubuntu suite indexes and Release metadata
         run: |
           set -euo pipefail
           for suite in noble resolute; do
             index_dir="_site/dists/$suite/main/binary-amd64"
             mkdir -p "$index_dir"
             if ! find "_site/pool/main/$suite" -type f -name '*.deb' -print -quit 2>/dev/null | grep -q .; then
-              echo "No package artifacts for $suite; no new index will be generated."
+              echo "No package artifacts for $suite; skipping."
               continue
             fi
-            (
-              cd _site
-              dpkg-scanpackages --multiversion "pool/main/$suite" /dev/null > "dists/$suite/main/binary-amd64/Packages"
-            )
+            (cd _site && dpkg-scanpackages --multiversion "pool/main/$suite" /dev/null > "dists/$suite/main/binary-amd64/Packages")
             gzip -9n -c "$index_dir/Packages" > "$index_dir/Packages.gz"
             test -s "$index_dir/Packages"
-            grep -q '^Package: cockpit' "$index_dir/Packages"
+            grep -q '^Package: ' "$index_dir/Packages"
             grep -q "^Filename: pool/main/$suite/" "$index_dir/Packages"
-            apt-ftparchive \
-              -o APT::FTPArchive::Release::Origin="MGL Cockpit" \
-              -o APT::FTPArchive::Release::Label="MGL Cockpit" \
-              -o APT::FTPArchive::Release::Suite="$suite" \
-              -o APT::FTPArchive::Release::Codename="$suite" \
-              -o APT::FTPArchive::Release::Architectures="amd64" \
-              -o APT::FTPArchive::Release::Components="main" \
-              -o APT::FTPArchive::Release::Description="Cockpit packages built from upstream source for Ubuntu $suite" \
+            apt-ftparchive \\
+              -o APT::FTPArchive::Release::Origin="MGL Packages" \\
+              -o APT::FTPArchive::Release::Label="MGL Packages" \\
+              -o APT::FTPArchive::Release::Suite="$suite" \\
+              -o APT::FTPArchive::Release::Codename="$suite" \\
+              -o APT::FTPArchive::Release::Architectures="amd64" \\
+              -o APT::FTPArchive::Release::Components="main" \\
+              -o APT::FTPArchive::Release::Description="MGL self-built packages for Ubuntu $suite" \\
               release "_site/dists/$suite" > "_site/dists/$suite/Release"
           done
           cp CNAME _site/CNAME
-          cp cockpit-archive-keyring.asc _site/cockpit-archive-keyring.asc
+          cp mgl-archive-keyring.asc _site/mgl-archive-keyring.asc
+          # Keep the previous public-key filename available during migration.
+          cp mgl-archive-keyring.asc _site/cockpit-archive-keyring.asc
 
       - name: Verify signing key matches the published public key
         env:
-          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PRIVATE_KEY: \${{ secrets.APT_GPG_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           test -n "$APT_GPG_PRIVATE_KEY"
           export GNUPGHOME="$RUNNER_TEMP/apt-signing-gnupg"
           install -d -m 0700 "$GNUPGHOME"
-          printf '%s\n' "$APT_GPG_PRIVATE_KEY" > "$RUNNER_TEMP/apt-signing-private.asc"
+          printf '%s\\n' "$APT_GPG_PRIVATE_KEY" > "$RUNNER_TEMP/apt-signing-private.asc"
           chmod 0600 "$RUNNER_TEMP/apt-signing-private.asc"
           gpg --batch --import "$RUNNER_TEMP/apt-signing-private.asc"
-
-          secret_fingerprint="$(
-            gpg --batch --with-colons --list-secret-keys |
-              awk -F: '$1 == "fpr" { print $10; exit }'
-          )"
-          public_fingerprint="$(
-            gpg --batch --with-colons --show-keys cockpit-archive-keyring.asc |
-              awk -F: '$1 == "fpr" { print $10; exit }'
-          )"
+          secret_fingerprint="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          public_fingerprint="$(gpg --batch --with-colons --show-keys mgl-archive-keyring.asc | awk -F: '$1 == "fpr" { print $10; exit }')"
           test -n "$secret_fingerprint"
           test "$secret_fingerprint" = "$public_fingerprint"
 
       - name: Sign APT repository metadata
         env:
-          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+          APT_GPG_PASSPHRASE: \${{ secrets.APT_GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
           export GNUPGHOME="$RUNNER_TEMP/apt-signing-gnupg"
@@ -133,22 +125,18 @@ jobs:
           for suite in noble resolute; do
             release_file="_site/dists/$suite/Release"
             [ -s "$release_file" ] || continue
-            gpg --batch --yes --pinentry-mode loopback --passphrase-file "$passphrase_file" \
-              --local-user "$fingerprint" --clearsign \
-              --output "_site/dists/$suite/InRelease" "$release_file"
-            gpg --batch --yes --pinentry-mode loopback --passphrase-file "$passphrase_file" \
-              --local-user "$fingerprint" --detach-sign \
-              --output "_site/dists/$suite/Release.gpg" "$release_file"
+            gpg --batch --yes --pinentry-mode loopback --passphrase-file "$passphrase_file" --local-user "$fingerprint" --clearsign --output "_site/dists/$suite/InRelease" "$release_file"
+            gpg --batch --yes --pinentry-mode loopback --passphrase-file "$passphrase_file" --local-user "$fingerprint" --detach-sign --output "_site/dists/$suite/Release.gpg" "$release_file"
             test -s "_site/dists/$suite/InRelease"
             test -s "_site/dists/$suite/Release.gpg"
           done
 
-      - name: Validate both independent repositories
+      - name: Validate signed suite repositories
         run: |
           set -euo pipefail
-          test -s _site/cockpit-archive-keyring.asc
+          test -s _site/mgl-archive-keyring.asc
           public_keyring="$RUNNER_TEMP/apt-public-keyring.gpg"
-          gpg --batch --yes --dearmor --output "$public_keyring" _site/cockpit-archive-keyring.asc
+          gpg --batch --yes --dearmor --output "$public_keyring" _site/mgl-archive-keyring.asc
           for suite in noble resolute; do
             release_file="_site/dists/$suite/InRelease"
             [ -s "$release_file" ] || continue
@@ -173,10 +161,10 @@ jobs:
           path: _site
 
   deploy:
-    name: Deploy APT repository to GitHub Pages
+    name: Deploy MGL APT repository to GitHub Pages
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: \${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-26.04
     needs: build-repository
     steps:
