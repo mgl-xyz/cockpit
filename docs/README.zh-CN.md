@@ -29,13 +29,13 @@ sudo install -m 0644 /tmp/cockpit-archive-keyring.asc \
 rm -f /tmp/cockpit-archive-keyring.asc
 ```
 
-### 2. 添加 deb822 软件源配置
+### 2. 添加 deb822 软件源配置\n\nUbuntu 24.04 使用 `noble`；Ubuntu 26.04 请将下面的 `Suites: noble` 改为 `Suites: resolute`。一台机器不要同时配置两个 Suite。
 
 ```bash
 sudo tee /etc/apt/sources.list.d/cockpit.sources >/dev/null <<'EOF'
 Types: deb
 URIs: https://cockpit.mgl.xyz/
-Suites: noble  # Ubuntu 24.04；Ubuntu 26.04 请改为 resolute
+Suites: noble
 Components: main
 Architectures: amd64
 Signed-By: /etc/apt/keyrings/cockpit-archive-keyring.asc
@@ -51,7 +51,7 @@ sudo apt update
 更新输出中应出现类似下面的仓库条目：
 
 ```text
-Get: https://cockpit.mgl.xyz noble InRelease（Ubuntu 24.04）\nGet: https://cockpit.mgl.xyz resolute InRelease（Ubuntu 26.04）
+Get: https://cockpit.mgl.xyz noble InRelease
 ```
 
 如果输出中完全没有 `cockpit.mgl.xyz`，说明 APT 没有读取到本项目的软件源配置。检查配置文件是否存在、内容是否正确：
@@ -64,12 +64,12 @@ cat /etc/apt/sources.list.d/cockpit.sources
 
 ```bash
 curl -fI https://cockpit.mgl.xyz/cockpit-archive-keyring.asc
-curl -fI https://cockpit.mgl.xyz/dists/resolute/InRelease
+curl -fI https://cockpit.mgl.xyz/dists/noble/InRelease\n# Ubuntu 26.04 则检查：\n# curl -fI https://cockpit.mgl.xyz/dists/resolute/InRelease
 ```
 
 如果出现签名错误，请勿使用 `trusted=yes` 或关闭 APT 的签名验证；应检查仓库公钥和发布工作流。
 
-## Ubuntu 版本选择\n\n同一个仓库域名提供两个相互独立的发行版套件：\n\n| Ubuntu 版本 | APT Suite |\n|---|---|\n| Ubuntu 24.04 LTS | `noble` |\n| Ubuntu 26.04 LTS | `resolute` |\n\n**一台机器只能配置与自身 Ubuntu 版本对应的 Suite。** 24.04 使用 `noble`，26.04 使用 `resolute`。不要同时配置两个 Suite。\n\n两个版本分别构建、测试和发布，各自保留最近两个成功版本。上游 Cockpit 发布新稳定版本时，两个构建流程独立检测并构建；一个版本构建失败不会取消另一个版本的构建。APT 网站由一个原子部署流程同时发布两个已签名的 Suite。\n\n## 查看版本并安装
+## Ubuntu 版本选择\n\n同一个仓库域名提供两个相互独立的发行版套件：\n\n| Ubuntu 版本 | APT Suite |\n|---|---|\n| Ubuntu 24.04 LTS | `noble` |\n| Ubuntu 26.04 LTS | `resolute` |\n\n**一台机器只能配置与自身 Ubuntu 版本对应的 Suite。** 24.04 使用 `noble`，26.04 使用 `resolute`。不要同时配置两个 Suite。\n\n两个版本分别构建、测试和发布，各自保留最近两个成功版本。上游 Cockpit 发布新稳定版本时，两个构建流程独立检测并构建；一个版本构建失败不会取消另一个版本的构建。APT 网站由一个原子部署流程同时发布两个已签名的 Suite。\n\n## Ubuntu 版本选择\n\n同一个仓库域名提供两个相互独立的发行版套件：\n\n| Ubuntu 版本 | APT Suite |\n|---|---|\n| Ubuntu 24.04 LTS | `noble` |\n| Ubuntu 26.04 LTS | `resolute` |\n\n**一台机器只能配置与自身 Ubuntu 版本对应的 Suite。** 24.04 使用 `noble`，26.04 使用 `resolute`。不要同时配置两个 Suite。\n\n两个版本分别构建、测试和发布，各自保留最近两个成功版本。上游 Cockpit 发布新稳定版本时，两个构建流程独立检测并构建；一个版本构建失败不会取消另一个版本的构建。APT 网站由一个原子部署流程同时发布两个已签名的 Suite。\n\n## 查看版本并安装
 
 查看 APT 识别到的软件版本和来源：
 
