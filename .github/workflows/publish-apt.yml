@@ -116,22 +116,33 @@ jobs:
           test "$secret_fingerprint" = "$public_fingerprint"
 
       - name: Sign APT repository metadata
+        env:
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
           export GNUPGHOME="$RUNNER_TEMP/apt-signing-gnupg"
-          gpg --batch --yes --local-user "$(
-            gpg --batch --with-colons --list-secret-keys |
-              awk -F: '$1 == "fpr" { print $10; exit }'
-          )" --clearsign \
+          test -n "$APT_GPG_PASSPHRASE"
+          passphrase_file="$RUNNER_TEMP/apt-signing-passphrase"
+          printf '%s' "$APT_GPG_PASSPHRASE" > "$passphrase_file"
+          chmod 0600 "$passphrase_file"
+          trap 'rm -f "$passphrase_file" "$RUNNER_TEMP/apt-signing-private.asc"' EXIT
+
+          fingerprint="$(gpg --batch --with-colons --list-secret-keys |
+            awk -F: '$1 == "fpr" { print $10; exit }')"
+          test -n "$fingerprint"
+
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$passphrase_file" \
+            --local-user "$fingerprint" --clearsign \
             --output _site/dists/resolute/InRelease \
             _site/dists/resolute/Release
-          gpg --batch --yes --local-user "$(
-            gpg --batch --with-colons --list-secret-keys |
-              awk -F: '$1 == "fpr" { print $10; exit }'
-          )" --detach-sign \
+
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$passphrase_file" \
+            --local-user "$fingerprint" --detach-sign \
             --output _site/dists/resolute/Release.gpg \
             _site/dists/resolute/Release
-          rm -f "$RUNNER_TEMP/apt-signing-private.asc"
+
           test -s _site/dists/resolute/InRelease
           test -s _site/dists/resolute/Release.gpg
 
