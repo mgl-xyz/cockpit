@@ -107,9 +107,8 @@ jobs:
           mv "$builddir/node_modules" "$builddir/node"
           cp -a "$builddir/tools/debian" "$builddir/debian"
 
-          # Upstream enables the multi-host switcher on supported stable releases.
-          # Resolute is Ubuntu 26.04 LTS, so include it without changing runtime dependencies.
-          sed -i 's/bookworm jammy noble/bookworm jammy noble resolute/' "$builddir/debian/rules"
+          
+          
           sed -i "1 s/(0-/(${version}-/" "$builddir/debian/changelog"
 
           cd "$builddir"
@@ -168,13 +167,13 @@ jobs:
           set -euo pipefail
           gh release create "${TAG}-noble" packages/*.deb \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Cockpit $TAG for Ubuntu 26.04 (Resolute)" \
+            --title "Cockpit $TAG for Ubuntu 24.04 (Noble)" \
             --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 24.04 LTS (Noble). This release contains Noble packages only."
 
           mapfile -t old_releases < <(
             gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
               --json tagName,publishedAt \
-              --jq '[.[] | select(.tagName | endswith("-resolute"))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
+              --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
           )
           for old_tag in "${old_releases[@]}"; do
             echo "Removing old release: $old_tag"
