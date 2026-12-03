@@ -77,9 +77,9 @@ apt-cache policy cockpit cockpit-bridge cockpit-ws
 
 This makes packages matching `cockpit*` from this host the preferred candidates and rejects matching packages from other APT hosts. It does not prevent the system administrator (root) from manually installing a local `.deb`, changing APT preferences, or removing the pin.
 
-## Manual package installation (temporary)
+## Manual package installation (advanced)
 
-Until the signed APT repository is published, download all `.deb` assets from the latest GitHub Release and install them together:
+If you need to install packages without configuring APT, select the GitHub Release matching your Ubuntu series (`*-noble` or `*-resolute`), download all `.deb` assets from that single release, and install them together:
 
 ```bash
 sudo apt install ./*.deb
