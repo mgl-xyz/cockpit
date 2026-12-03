@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: cockpit-ubuntu-24.04-release
@@ -179,3 +180,7 @@ jobs:
             echo "Removing old release: $old_tag"
             gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           done
+
+          # GITHUB_TOKEN-created releases do not trigger release workflows.
+          # Dispatch the shared, atomic Pages publisher explicitly.
+          gh workflow run publish-apt.yml --repo "$GITHUB_REPOSITORY" --ref main
