@@ -1,0 +1,168 @@
+name: Publish signed APT repository
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cockpit-apt-pages
+  cancel-in-progress: false
+
+jobs:
+  build-repository:
+    name: Build signed APT repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install repository tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg ca-certificates curl
+
+      - name: Download the latest two successful Cockpit releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          mapfile -t tags < <(
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
+              --json tagName,publishedAt,isDraft,isPrerelease \
+              --jq '[.[] | select(.isDraft == false and .isPrerelease == false)] | sort_by(.publishedAt) | reverse | .[0:2][] | .tagName'
+          )
+          if [ "${#tags[@]}" -eq 0 ]; then
+            echo "No published stable releases found." >&2
+            exit 1
+          fi
+          if [ -n "${EVENT_TAG:-}" ] && [[ ! " ${tags[*]} " =~ " $EVENT_TAG " ]]; then
+            echo "The triggering release $EVENT_TAG is not among the latest two releases." >&2
+            exit 1
+          fi
+
+          mkdir -p _site/pool/main
+          printf '%s\n' "${tags[@]}" | tee selected-releases.txt
+          for tag in "${tags[@]}"; do
+            release_dir="$RUNNER_TEMP/releases/$tag"
+            mkdir -p "$release_dir"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+              --dir "$release_dir" --pattern '*.deb'
+            if ! find "$release_dir" -maxdepth 1 -type f -name '*.deb' -print -quit | grep -q .; then
+              echo "Release $tag contains no Debian packages." >&2
+              exit 1
+            fi
+            mkdir -p "_site/pool/main/$tag"
+            cp -v "$release_dir"/*.deb "_site/pool/main/$tag/"
+          done
+
+      - name: Generate package indexes and Release metadata
+        run: |
+          set -euo pipefail
+          index_dir="_site/dists/resolute/main/binary-amd64"
+          mkdir -p "$index_dir"
+
+          dpkg-scanpackages --multiversion _site/pool /dev/null > "$index_dir/Packages"
+          gzip -9n -c "$index_dir/Packages" > "$index_dir/Packages.gz"
+          test -s "$index_dir/Packages"
+          grep -q '^Package: cockpit' "$index_dir/Packages"
+
+          apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin="MGL Cockpit" \
+            -o APT::FTPArchive::Release::Label="MGL Cockpit" \
+            -o APT::FTPArchive::Release::Suite="resolute" \
+            -o APT::FTPArchive::Release::Codename="resolute" \
+            -o APT::FTPArchive::Release::Architectures="amd64" \
+            -o APT::FTPArchive::Release::Components="main" \
+            -o APT::FTPArchive::Release::Description="Cockpit packages built from upstream source for Ubuntu 26.04 LTS" \
+            release _site/dists/resolute > _site/dists/resolute/Release
+
+          cp CNAME _site/CNAME
+          cp cockpit-archive-keyring.asc _site/cockpit-archive-keyring.asc
+
+      - name: Verify signing key matches the published public key
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$APT_GPG_PRIVATE_KEY"
+          export GNUPGHOME="$RUNNER_TEMP/apt-signing-gnupg"
+          install -d -m 0700 "$GNUPGHOME"
+          printf '%s\n' "$APT_GPG_PRIVATE_KEY" > "$RUNNER_TEMP/apt-signing-private.asc"
+          chmod 0600 "$RUNNER_TEMP/apt-signing-private.asc"
+          gpg --batch --import "$RUNNER_TEMP/apt-signing-private.asc"
+
+          secret_fingerprint="$(
+            gpg --batch --with-colons --list-secret-keys |
+              awk -F: '$1 == "fpr" { print $10; exit }'
+          )"
+          public_fingerprint="$(
+            gpg --batch --with-colons --show-keys cockpit-archive-keyring.asc |
+              awk -F: '$1 == "fpr" { print $10; exit }'
+          )"
+          test -n "$secret_fingerprint"
+          test "$secret_fingerprint" = "$public_fingerprint"
+
+      - name: Sign APT repository metadata
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/apt-signing-gnupg"
+          gpg --batch --yes --local-user "$(
+            gpg --batch --with-colons --list-secret-keys |
+              awk -F: '$1 == "fpr" { print $10; exit }'
+          )" --clearsign \
+            --output _site/dists/resolute/InRelease \
+            _site/dists/resolute/Release
+          gpg --batch --yes --local-user "$(
+            gpg --batch --with-colons --list-secret-keys |
+              awk -F: '$1 == "fpr" { print $10; exit }'
+          )" --detach-sign \
+            --output _site/dists/resolute/Release.gpg \
+            _site/dists/resolute/Release
+          rm -f "$RUNNER_TEMP/apt-signing-private.asc"
+          test -s _site/dists/resolute/InRelease
+          test -s _site/dists/resolute/Release.gpg
+
+      - name: Validate repository structure and size
+        run: |
+          set -euo pipefail
+          test -s _site/cockpit-archive-keyring.asc
+          test -s _site/dists/resolute/main/binary-amd64/Packages.gz
+          test -s _site/dists/resolute/InRelease
+          test -s _site/dists/resolute/Release.gpg
+          gpgv --keyring <(gpg --dearmor < _site/cockpit-archive-keyring.asc) \
+            _site/dists/resolute/InRelease
+          du -sh _site
+          total_bytes="$(du -sb _site | awk '{print $1}')"
+          if [ "$total_bytes" -gt 900000000 ]; then
+            echo "Pages payload is approaching/exceeding the 1 GB supported limit." >&2
+            exit 1
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6.0.0
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy APT repository to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-26.04
+    needs: build-repository
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
