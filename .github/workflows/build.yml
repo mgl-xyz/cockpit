@@ -3,12 +3,15 @@ name: Build Cockpit for Ubuntu 26.04
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "17 4 * * *"
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: cockpit-ubuntu-26.04-release
@@ -47,9 +50,16 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Pull request validation: build even if a release already exists."
+            exit 0
+          fi
+          legacy_tag="${TAG#v}"
+          if gh release view "${TAG}-resolute" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release view "$legacy_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Release $TAG is already published."
+            echo "Release for upstream version $legacy_tag is already published for Resolute."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
@@ -145,7 +155,7 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq 'sort_by(.publishedAt) | reverse | .[0].tagName')"
+          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq '[.[] | select(.tagName | endswith("-resolute"))] | sort_by(.publishedAt) | reverse | .[0].tagName // "373"')"
           if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then
             mkdir previous-packages
             gh release download "$previous" --repo "$GITHUB_REPOSITORY" --dir previous-packages --pattern '*.deb'
@@ -160,23 +170,27 @@ jobs:
           grep -q 'cockpit' installed-packages.txt
 
       - name: Publish release and retain two versions
-        if: steps.existing.outputs.skip != 'true'
+        if: steps.existing.outputs.skip != 'true' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" packages/*.deb \
+          gh release create "${TAG}-resolute" packages/*.deb \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Cockpit $TAG for Ubuntu 26.04" \
-            --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 26.04 LTS (Resolute)."
+            --title "Cockpit $TAG for Ubuntu 26.04 (Resolute)" \
+            --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 26.04 LTS (Resolute). This release contains Resolute packages only."
 
           mapfile -t old_releases < <(
             gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
               --json tagName,publishedAt \
-              --jq 'sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
+              --jq '[.[] | select((.tagName | endswith("-resolute")) or (.tagName | contains("-") | not))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
           )
           for old_tag in "${old_releases[@]}"; do
             echo "Removing old release: $old_tag"
             gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           done
+
+          # GITHUB_TOKEN-created releases do not trigger release workflows.
+          # Dispatch the shared, atomic Pages publisher explicitly.
+          gh workflow run publish-apt.yml --repo "$GITHUB_REPOSITORY" --ref main
