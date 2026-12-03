@@ -113,6 +113,15 @@ jobs:
           sed -i "1 s/(0-/(${version}-/" "$builddir/debian/changelog"
 
           cd "$builddir"
+
+          # Use Ubuntu's packaged Node.js, not the Node.js toolcache injected by
+          # GitHub-hosted runners. Cockpit's Debian build relies on Debian's
+          # system module search paths to load the packaged esbuild module.
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+          echo "Build Node.js: $(command -v node)"
+          node --version
+          node -p "require.resolve('esbuild')"
+
           dpkg-buildpackage -us -uc -b -j"$(nproc)"
           mkdir -p "$GITHUB_WORKSPACE/packages"
           find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.deb' -exec cp -v {} "$GITHUB_WORKSPACE/packages/" \;
