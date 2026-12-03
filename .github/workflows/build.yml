@@ -99,7 +99,9 @@ jobs:
           tar -tJf "cockpit-node-${TAG}.tar.xz" > "$RUNNER_TEMP/cockpit-node-archive.txt"
           echo "Node archive entries (first 80):"
           sed -n '1,80p' "$RUNNER_TEMP/cockpit-node-archive.txt"
-          tar -xJf "cockpit-node-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
+          # Keep the node_modules/ archive prefix; stripping it would flatten
+          # dependencies into the source root.
+          tar -xJf "cockpit-node-${TAG}.tar.xz" -C "$builddir"
           test -d "$builddir/node_modules"
           test -f "$builddir/node_modules/.package-lock.json"
           mv "$builddir/node_modules" "$builddir/node"
