@@ -91,6 +91,14 @@ jobs:
             --tool 'apt-get -y --no-install-recommends' \
             upstream/tools/debian/control
 
+      - name: Set up current Node.js LTS for upstream frontend build
+        if: steps.existing.outputs.skip != 'true'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          check-latest: true
+          package-manager-cache: false
+
       - name: Build Debian packages
         if: steps.existing.outputs.skip != 'true'
         env:
@@ -121,12 +129,13 @@ jobs:
 
           cd "$builddir"
 
-          # Use Ubuntu's packaged Node.js, not the Node.js toolcache injected by
-          # GitHub-hosted runners. Cockpit's Debian build relies on Debian's
-          # system module search paths to load the packaged esbuild module.
-          export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+          # Cockpit 373 uses import.meta.dirname, which requires Node.js >= 20.11.
+          # Ubuntu 24.04 ships Node.js 18, so use the current Node.js 24 LTS.
+          # esbuild itself is supplied by Ubuntu's Debian package under /usr/share/nodejs.
+          export NODE_PATH="/usr/share/nodejs${NODE_PATH:+:$NODE_PATH}"
           echo "Build Node.js: $(command -v node)"
           node --version
+          node --input-type=module -e 'if (!import.meta.dirname) throw new Error("Node.js import.meta.dirname is unavailable")'
           node -p "require.resolve('esbuild')"
 
           dpkg-buildpackage -us -uc -b -j"$(nproc)"
