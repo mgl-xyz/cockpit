@@ -48,9 +48,11 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "${TAG}-resolute" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          legacy_tag="${TAG#v}"
+          if gh release view "${TAG}-resolute" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release view "$legacy_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Release ${TAG}-resolute is already published."
+            echo "Release for upstream version $legacy_tag is already published for Resolute."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
@@ -175,7 +177,7 @@ jobs:
           mapfile -t old_releases < <(
             gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
               --json tagName,publishedAt \
-              --jq '[.[] | select(.tagName | endswith("-resolute"))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
+              --jq '[.[] | select((.tagName | endswith("-resolute")) or (.tagName | contains("-") | not))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
           )
           for old_tag in "${old_releases[@]}"; do
             echo "Removing old release: $old_tag"
