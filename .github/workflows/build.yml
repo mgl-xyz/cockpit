@@ -95,9 +95,8 @@ jobs:
           tar -xJf "cockpit-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
           # The upstream release splits Node sources into a second tarball.
           # Debian's rules expect this content in the source tree's node/ directory.
-          mkdir -p "$builddir/node"
-          tar -xJf "cockpit-node-${TAG}.tar.xz" --strip-components=1 -C "$builddir/node"
-          test -f "$builddir/node/package.json"
+          tar -xJf "cockpit-node-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
+          test -d "$builddir/node/argparse"
           cp -a "$builddir/tools/debian" "$builddir/debian"
 
           # Upstream enables the multi-host switcher on supported stable releases.
