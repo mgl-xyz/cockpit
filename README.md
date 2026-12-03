@@ -12,7 +12,7 @@ Unofficial Ubuntu packages built from the upstream [Cockpit](https://github.com/
 
 ## Build and release
 
-GitHub Actions checks the upstream latest stable release daily and can also be started manually from the Actions tab. A release is published only after the package build succeeds.
+GitHub Actions checks the upstream latest stable release daily, runs on pushes to `main`, and can also be started manually from the Actions tab. A release is published only after the package build succeeds.
 
 The build uses the upstream Debian packaging with one narrowly scoped compatibility adjustment: add Ubuntu 26.04's `resolute` codename to the upstream stable-release list so Cockpit's multi-host feature is enabled. No system libraries or Ubuntu packages are replaced.
 
