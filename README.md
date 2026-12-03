@@ -24,7 +24,7 @@ The intended APT repository address is:
 https://cockpit.mgl.xyz/
 ```
 
-This repository is hosted by GitHub Pages using the custom domain `cockpit.mgl.xyz` (configured in the repository's `CNAME` file). The Pages deployment is configured, but the APT repository itself is **not live yet** until the signed repository publishing workflow has deployed the package indexes (`InRelease`, `Packages`, and package files) and the matching GPG public key. Do not add the APT source until that first signed repository publication is announced.
+This repository is hosted by GitHub Pages using the custom domain `cockpit.mgl.xyz` (configured in the repository's `CNAME` file). The signed APT publishing workflow is now in the repository. It builds an index from the newest two GitHub Releases, verifies that the checked-in public key matches `APT_GPG_PRIVATE_KEY`, signs `InRelease` and `Release.gpg`, and deploys the repository to Pages. The repository is **not live yet** until the first workflow deployment succeeds. Before the first run, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Do not add the APT source until that first signed repository publication is announced.
 
 Once it is live, the installation instructions will use Ubuntu's deb822 source format and a repository-specific GPG key:
 
