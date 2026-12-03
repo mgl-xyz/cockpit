@@ -21,24 +21,24 @@ The build uses upstream Debian packaging with a narrowly scoped compatibility ad
 The intended APT repository address is:
 
 ```text
-https://mgl-xyz.github.io/cockpit/
+https://cockpit.mgl.xyz/
 ```
 
-This uses GitHub Pages' default project-site URL, so no separate domain or DNS configuration is required. The APT endpoint is **not live yet**: it will become usable after the signed repository publishing workflow and its GPG signing key are configured. Do not add the source until the repository is announced as published.
+This repository is hosted by GitHub Pages using the custom domain `cockpit.mgl.xyz` (configured in the repository's `CNAME` file). The Pages deployment is configured, but the APT repository itself is **not live yet** until the signed repository publishing workflow has deployed the package indexes (`InRelease`, `Packages`, and package files) and the matching GPG public key. Do not add the APT source until that first signed repository publication is announced.
 
 Once it is live, the installation instructions will use Ubuntu's deb822 source format and a repository-specific GPG key:
 
 ```bash
 sudo install -d -m 0755 /etc/apt/keyrings
 
-curl -fsSL https://mgl-xyz.github.io/cockpit/cockpit-archive-keyring.asc \
+curl -fsSL https://cockpit.mgl.xyz/cockpit-archive-keyring.asc \
   | sudo tee /etc/apt/keyrings/cockpit-archive-keyring.asc >/dev/null
 
 sudo chmod 0644 /etc/apt/keyrings/cockpit-archive-keyring.asc
 
 sudo tee /etc/apt/sources.list.d/cockpit.sources >/dev/null <<'EOF'
 Types: deb
-URIs: https://mgl-xyz.github.io/cockpit/
+URIs: https://cockpit.mgl.xyz/
 Suites: resolute
 Components: main
 Signed-By: /etc/apt/keyrings/cockpit-archive-keyring.asc
@@ -64,7 +64,7 @@ If you want APT to select Cockpit packages only from this repository, add an opt
 ```bash
 sudo tee /etc/apt/preferences.d/cockpit-from-project.pref >/dev/null <<'EOF'
 Package: cockpit*
-Pin: origin "mgl-xyz.github.io"
+Pin: origin "cockpit.mgl.xyz"
 Pin-Priority: 1001
 
 Package: cockpit*
