@@ -144,7 +144,7 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[0].tagName // "373"')"
+          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[0].tagName // ""')"
           if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then
             mkdir previous-packages
             gh release download "$previous" --repo "$GITHUB_REPOSITORY" --dir previous-packages --pattern '*.deb'
