@@ -28,7 +28,7 @@ MGL 自行构建和维护的开源软件包仓库。
 ~~~bash
 sudo install -d -m 0755 /etc/apt/keyrings
 
-curl -fsSLo /etc/apt/keyrings/mgl-archive-keyring.asc \\
+curl -fsSLo /etc/apt/keyrings/mgl-archive-keyring.asc \
   https://mirrors.mgl.xyz/mgl-archive-keyring.asc
 sudo chmod 0644 /etc/apt/keyrings/mgl-archive-keyring.asc
 ~~~
