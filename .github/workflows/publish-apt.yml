@@ -42,7 +42,7 @@ jobs:
               jq_filter='[.[] | select(.isDraft == false and .isPrerelease == false and (
                 (.tagName | startswith($project + "-") and endswith("-" + $suite))
                 or ($project == "cockpit" and $suite == "noble" and (.tagName | test("^[0-9].*-noble$")))
-                or ($project == "cockpit" and $suite == "resolute" and (.tagName | test("^[0-9]+$")))
+                or ($project == "cockpit" and $suite == "resolute" and (.tagName | test("^[0-9]+$") or test("^[0-9].*-resolute$")))
               ))]'
               mapfile -t tags < <(jq -r --arg project "$project" --arg suite "$suite" "$jq_filter | sort_by(.publishedAt) | reverse | .[0:2][] | .tagName" <<<"$releases_json")
               if [ "\${#tags[@]}" -eq 0 ]; then
