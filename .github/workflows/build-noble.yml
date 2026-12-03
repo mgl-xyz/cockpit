@@ -99,6 +99,21 @@ jobs:
           check-latest: true
           package-manager-cache: false
 
+      - name: Ensure Node.js 24 is used for node and nodejs
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          node24_bin="$RUNNER_TEMP/node24-bin"
+          mkdir -p "$node24_bin"
+          ln -sf "$(command -v node)" "$node24_bin/nodejs"
+          echo "$node24_bin" >> "$GITHUB_PATH"
+          export PATH="$node24_bin:$PATH"
+          echo "node: $(command -v node)"
+          echo "nodejs: $(command -v nodejs)"
+          node --version
+          nodejs --version
+          test "$(node --version)" = "$(nodejs --version)"
+
       - name: Build Debian packages
         if: steps.existing.outputs.skip != 'true'
         env:
