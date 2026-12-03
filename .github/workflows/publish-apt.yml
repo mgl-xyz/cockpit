@@ -31,7 +31,7 @@ jobs:
 
       - name: Download latest retained releases for each project and Ubuntu series
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p _site/pool/main
@@ -45,11 +45,11 @@ jobs:
                 or ($project == "cockpit" and $suite == "resolute" and (.tagName | test("^[0-9]+$") or test("^[0-9].*-resolute$")))
               ))]'
               mapfile -t tags < <(jq -r --arg project "$project" --arg suite "$suite" "$jq_filter | sort_by(.publishedAt) | reverse | .[0:2][] | .tagName" <<<"$releases_json")
-              if [ "\${#tags[@]}" -eq 0 ]; then
+              if [ "${#tags[@]}" -eq 0 ]; then
                 echo "No releases found for $project/$suite; skipping."
                 continue
               fi
-              for tag in "\${tags[@]}"; do
+              for tag in "${tags[@]}"; do
                 release_dir="$RUNNER_TEMP/releases/$project/$suite/$tag"
                 package_dir="_site/pool/main/$suite/$project/$tag"
                 mkdir -p "$release_dir" "$package_dir"
@@ -78,14 +78,14 @@ jobs:
             test -s "$index_dir/Packages"
             grep -q '^Package: ' "$index_dir/Packages"
             grep -q "^Filename: pool/main/$suite/" "$index_dir/Packages"
-            apt-ftparchive \\
-              -o APT::FTPArchive::Release::Origin="MGL Packages" \\
-              -o APT::FTPArchive::Release::Label="MGL Packages" \\
-              -o APT::FTPArchive::Release::Suite="$suite" \\
-              -o APT::FTPArchive::Release::Codename="$suite" \\
-              -o APT::FTPArchive::Release::Architectures="amd64" \\
-              -o APT::FTPArchive::Release::Components="main" \\
-              -o APT::FTPArchive::Release::Description="MGL self-built packages for Ubuntu $suite" \\
+            apt-ftparchive \
+              -o APT::FTPArchive::Release::Origin="MGL Packages" \
+              -o APT::FTPArchive::Release::Label="MGL Packages" \
+              -o APT::FTPArchive::Release::Suite="$suite" \
+              -o APT::FTPArchive::Release::Codename="$suite" \
+              -o APT::FTPArchive::Release::Architectures="amd64" \
+              -o APT::FTPArchive::Release::Components="main" \
+              -o APT::FTPArchive::Release::Description="MGL self-built packages for Ubuntu $suite" \
               release "_site/dists/$suite" > "_site/dists/$suite/Release"
           done
           cp CNAME _site/CNAME
@@ -95,13 +95,13 @@ jobs:
 
       - name: Verify signing key matches the published public key
         env:
-          APT_GPG_PRIVATE_KEY: \${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           test -n "$APT_GPG_PRIVATE_KEY"
           export GNUPGHOME="$RUNNER_TEMP/apt-signing-gnupg"
           install -d -m 0700 "$GNUPGHOME"
-          printf '%s\\n' "$APT_GPG_PRIVATE_KEY" > "$RUNNER_TEMP/apt-signing-private.asc"
+          printf '%s\n' "$APT_GPG_PRIVATE_KEY" > "$RUNNER_TEMP/apt-signing-private.asc"
           chmod 0600 "$RUNNER_TEMP/apt-signing-private.asc"
           gpg --batch --import "$RUNNER_TEMP/apt-signing-private.asc"
           secret_fingerprint="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
@@ -111,7 +111,7 @@ jobs:
 
       - name: Sign APT repository metadata
         env:
-          APT_GPG_PASSPHRASE: \${{ secrets.APT_GPG_PASSPHRASE }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
           export GNUPGHOME="$RUNNER_TEMP/apt-signing-gnupg"
@@ -164,7 +164,7 @@ jobs:
     name: Deploy MGL APT repository to GitHub Pages
     environment:
       name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-26.04
     needs: build-repository
     steps:
