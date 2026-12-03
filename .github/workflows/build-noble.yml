@@ -35,7 +35,7 @@ jobs:
       - name: Resolve latest upstream release
         id: upstream
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
           set -euo pipefail
           tag="$(gh api repos/cockpit-project/cockpit/releases/latest --jq .tag_name)"
@@ -46,8 +46,8 @@ jobs:
       - name: Skip an already published release
         id: existing
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.upstream.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          TAG: \${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
@@ -55,9 +55,9 @@ jobs:
             echo "Pull request validation: build even if a release already exists."
             exit 0
           fi
-          if gh release view "${TAG}-noble" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view "\${TAG}-noble" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Release ${TAG}-noble is already published."
+            echo "Release \${TAG}-noble is already published."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
@@ -65,15 +65,15 @@ jobs:
       - name: Download upstream source release
         if: steps.existing.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.upstream.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          TAG: \${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          asset="cockpit-${TAG}.tar.xz"
-          node_asset="cockpit-node-${TAG}.tar.xz"
+          asset="cockpit-\${TAG}.tar.xz"
+          node_asset="cockpit-node-\${TAG}.tar.xz"
           release_api="repos/cockpit-project/cockpit/releases/tags/$TAG"
-          url="$(gh api "$release_api" --jq ".assets[] | select(.name == \"$asset\") | .browser_download_url")"
-          node_url="$(gh api "$release_api" --jq ".assets[] | select(.name == \"$node_asset\") | .browser_download_url")"
+          url="$(gh api "$release_api" --jq ".assets[] | select(.name == \\"$asset\\") | .browser_download_url")"
+          node_url="$(gh api "$release_api" --jq ".assets[] | select(.name == \\"$node_asset\\") | .browser_download_url")"
           test -n "$url"
           test -n "$node_url"
           curl --fail --location --retry 3 "$url" --output "$asset"
@@ -102,117 +102,53 @@ jobs:
       - name: Build Debian packages
         if: steps.existing.outputs.skip != 'true'
         env:
-          TAG: ${{ steps.upstream.outputs.tag }}
+          TAG: \${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          version="${TAG#v}"
+          version="\${TAG#v}"
           builddir="$RUNNER_TEMP/cockpit-build"
           mkdir -p "$builddir"
-          tar -xJf "cockpit-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
+          tar -xJf "cockpit-\${TAG}.tar.xz" --strip-components=1 -C "$builddir"
           # The split archive contains node_modules/ at its top level.
           # Debian's rules expect that directory to be named node/ and create
           # the node_modules -> node symlink during dh_auto_configure.
-          tar -tJf "cockpit-node-${TAG}.tar.xz" > "$RUNNER_TEMP/cockpit-node-archive.txt"
+          tar -tJf "cockpit-node-\${TAG}.tar.xz" > "$RUNNER_TEMP/cockpit-node-archive.txt"
           echo "Node archive entries (first 80):"
           sed -n '1,80p' "$RUNNER_TEMP/cockpit-node-archive.txt"
           # Keep the node_modules/ archive prefix; stripping it would flatten
           # dependencies into the source root.
-          tar -xJf "cockpit-node-${TAG}.tar.xz" -C "$builddir"
+          tar -xJf "cockpit-node-\${TAG}.tar.xz" -C "$builddir"
           test -d "$builddir/node_modules"
           test -f "$builddir/node_modules/.package-lock.json"
           mv "$builddir/node_modules" "$builddir/node"
           cp -a "$builddir/tools/debian" "$builddir/debian"
-
-          
-          
-          sed -i "1 s/(0-/(${version}-/" "$builddir/debian/changelog"
+          sed -i "1 s/(0-/(\${version}-/" "$builddir/debian/changelog"
 
           cd "$builddir"
 
-          # Cockpit 373 uses import.meta.dirname, so use the current Node.js 24 LTS.
-          # Noble's esbuild package may provide only the CLI binary; prefer a packaged
-          # JS module when present, otherwise install the exact upstream-pinned version.
+          # Cockpit 373 uses import.meta.dirname, requiring Node.js >= 20.11.
+          # Ubuntu 24.04 ships Node.js 18, so use the current Node.js 24 LTS.
           echo "Build Node.js: $(command -v node)"
           node --version
           node --input-type=module -e 'if (!import.meta.dirname) throw new Error("Node.js import.meta.dirname is unavailable")'
 
-          system_esbuild="$(dpkg -L esbuild 2>/dev/null | grep -E '/esbuild/package.json
-          dpkg-buildpackage -us -uc -b -j"$(nproc)"
-          mkdir -p "$GITHUB_WORKSPACE/packages"
-          find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.deb' -exec cp -v {} "$GITHUB_WORKSPACE/packages/" \;
-          test -n "$(find "$GITHUB_WORKSPACE/packages" -maxdepth 1 -type f -name '*.deb' -print -quit)"
-
-      - name: Verify package metadata
-        if: steps.existing.outputs.skip != 'true'
-        run: |
-          set -euo pipefail
-          for package in packages/*.deb; do
-            dpkg-deb --info "$package" >/dev/null
-            dpkg-deb --contents "$package" >/dev/null
-          done
-          dpkg-scanpackages packages /dev/null >/dev/null
-          ls -lh packages/
-
-      - name: Test installation and upgrade
-        if: steps.existing.outputs.skip != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.upstream.outputs.tag }}
-        run: |
-          set -euo pipefail
-          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[0].tagName // ""')"
-          if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then
-            mkdir previous-packages
-            gh release download "$previous" --repo "$GITHUB_REPOSITORY" --dir previous-packages --pattern '*.deb'
-            if compgen -G 'previous-packages/*.deb' >/dev/null; then
-              sudo apt-get install -y ./previous-packages/*.deb
-              echo "Installed previous release $previous for upgrade testing."
-            fi
-          fi
-          sudo apt-get install -y ./packages/*.deb
-          sudo apt-get check
-          dpkg-query -W 'cockpit*' | tee installed-packages.txt
-          grep -q 'cockpit' installed-packages.txt
-
-      - name: Publish release and retain two versions
-        if: steps.existing.outputs.skip != 'true' && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.upstream.outputs.tag }}
-        run: |
-          set -euo pipefail
-          gh release create "${TAG}-noble" packages/*.deb \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Cockpit $TAG for Ubuntu 24.04 (Noble)" \
-            --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 24.04 LTS (Noble). This release contains Noble packages only."
-
-          mapfile -t old_releases < <(
-            gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
-              --json tagName,publishedAt \
-              --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
-          )
-          for old_tag in "${old_releases[@]}"; do
-            echo "Removing old release: $old_tag"
-            gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-          done
-
-          # GITHUB_TOKEN-created releases do not trigger release workflows.
-          # Dispatch the shared, atomic Pages publisher explicitly.
-          gh workflow run publish-apt.yml --repo "$GITHUB_REPOSITORY" --ref main
- | head -n1 || true)"
+          # Prefer the distribution-provided esbuild module when available.
+          # Some Ubuntu builds only ship the CLI; in that case install the exact
+          # version pinned by Cockpit's own package.json.
+          system_esbuild="$(dpkg -L esbuild 2>/dev/null | grep -E '/esbuild/package.json$' | head -n1 || true)"
           if [ -n "$system_esbuild" ]; then
             system_esbuild_root="$(dirname "$(dirname "$system_esbuild")")"
-            export NODE_PATH="$system_esbuild_root${NODE_PATH:+:$NODE_PATH}"
+            export NODE_PATH="$system_esbuild_root\${NODE_PATH:+:$NODE_PATH}"
           fi
 
           if ! node -p "require.resolve('esbuild')" >/dev/null 2>&1; then
             esbuild_version="$(node -p "require('./package.json').devDependencies.esbuild")"
             test -n "$esbuild_version"
             npm install --prefix "$RUNNER_TEMP/cockpit-esbuild" --no-save "esbuild@$esbuild_version"
-            export NODE_PATH="$RUNNER_TEMP/cockpit-esbuild/node_modules${NODE_PATH:+:$NODE_PATH}"
+            export NODE_PATH="$RUNNER_TEMP/cockpit-esbuild/node_modules\${NODE_PATH:+:$NODE_PATH}"
           fi
 
-          echo "esbuild module: $(NODE_PATH="$NODE_PATH" node -p "require.resolve('esbuild')")"
+          echo "esbuild module: $(node -p "require.resolve('esbuild')")"
 
           dpkg-buildpackage -us -uc -b -j"$(nproc)"
           mkdir -p "$GITHUB_WORKSPACE/packages"
@@ -233,8 +169,8 @@ jobs:
       - name: Test installation and upgrade
         if: steps.existing.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.upstream.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          TAG: \${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
           previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[0].tagName // ""')"
@@ -254,11 +190,11 @@ jobs:
       - name: Publish release and retain two versions
         if: steps.existing.outputs.skip != 'true' && github.event_name != 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.upstream.outputs.tag }}
+          GH_TOKEN: \${{ github.token }}
+          TAG: \${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "${TAG}-noble" packages/*.deb \
+          gh release create "\${TAG}-noble" packages/*.deb \
             --repo "$GITHUB_REPOSITORY" \
             --title "Cockpit $TAG for Ubuntu 24.04 (Noble)" \
             --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 24.04 LTS (Noble). This release contains Noble packages only."
@@ -268,7 +204,7 @@ jobs:
               --json tagName,publishedAt \
               --jq '[.[] | select(.tagName | endswith("-noble"))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
           )
-          for old_tag in "${old_releases[@]}"; do
+          for old_tag in "\${old_releases[@]}"; do
             echo "Removing old release: $old_tag"
             gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           done
