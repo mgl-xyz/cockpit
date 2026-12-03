@@ -93,14 +93,16 @@ jobs:
           builddir="$RUNNER_TEMP/cockpit-build"
           mkdir -p "$builddir"
           tar -xJf "cockpit-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
-          # The upstream release splits Node sources into a second tarball.
-          # Debian's rules expect this content in the source tree's node/ directory.
+          # The split archive contains node_modules/ at its top level.
+          # Debian's rules expect that directory to be named node/ and create
+          # the node_modules -> node symlink during dh_auto_configure.
+          tar -tJf "cockpit-node-${TAG}.tar.xz" > "$RUNNER_TEMP/cockpit-node-archive.txt"
           echo "Node archive entries (first 80):"
-          tar -tJf "cockpit-node-${TAG}.tar.xz" | head -80
+          sed -n '1,80p' "$RUNNER_TEMP/cockpit-node-archive.txt"
           tar -xJf "cockpit-node-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
-          echo "Extracted Node-related paths:"
-          find "$builddir" -maxdepth 3 \( -iname '*argparse*' -o -name package.json -o -type d -name node \) -print | head -100
-          test -d "$builddir/node/argparse"
+          test -d "$builddir/node_modules"
+          test -f "$builddir/node_modules/.package-lock.json"
+          mv "$builddir/node_modules" "$builddir/node"
           cp -a "$builddir/tools/debian" "$builddir/debian"
 
           # Upstream enables the multi-host switcher on supported stable releases.
