@@ -47,9 +47,9 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view "${TAG}-resolute" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Release $TAG is already published."
+            echo "Release ${TAG}-resolute is already published."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
@@ -145,7 +145,7 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq 'sort_by(.publishedAt) | reverse | .[0].tagName')"
+          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq '[.[] | select(.tagName | endswith("-resolute"))] | sort_by(.publishedAt) | reverse | .[0].tagName // "373"')"
           if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then
             mkdir previous-packages
             gh release download "$previous" --repo "$GITHUB_REPOSITORY" --dir previous-packages --pattern '*.deb'
@@ -166,15 +166,15 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" packages/*.deb \
+          gh release create "${TAG}-resolute" packages/*.deb \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Cockpit $TAG for Ubuntu 26.04" \
-            --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 26.04 LTS (Resolute)."
+            --title "Cockpit $TAG for Ubuntu 26.04 (Resolute)" \
+            --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 26.04 LTS (Resolute). This release contains Resolute packages only."
 
           mapfile -t old_releases < <(
             gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
               --json tagName,publishedAt \
-              --jq 'sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
+              --jq '[.[] | select(.tagName | endswith("-resolute"))] | sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
           )
           for old_tag in "${old_releases[@]}"; do
             echo "Removing old release: $old_tag"
