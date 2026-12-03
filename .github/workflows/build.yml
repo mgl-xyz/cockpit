@@ -95,7 +95,11 @@ jobs:
           tar -xJf "cockpit-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
           # The upstream release splits Node sources into a second tarball.
           # Debian's rules expect this content in the source tree's node/ directory.
+          echo "Node archive entries (first 80):"
+          tar -tJf "cockpit-node-${TAG}.tar.xz" | head -80
           tar -xJf "cockpit-node-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
+          echo "Extracted Node-related paths:"
+          find "$builddir" -maxdepth 3 \( -iname '*argparse*' -o -name package.json -o -type d -name node \) -print | head -100
           test -d "$builddir/node/argparse"
           cp -a "$builddir/tools/debian" "$builddir/debian"
 
