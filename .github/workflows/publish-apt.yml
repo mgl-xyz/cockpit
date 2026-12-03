@@ -153,7 +153,11 @@ jobs:
           test -s _site/dists/resolute/main/binary-amd64/Packages.gz
           test -s _site/dists/resolute/InRelease
           test -s _site/dists/resolute/Release.gpg
-          gpgv --keyring <(gpg --dearmor < _site/cockpit-archive-keyring.asc) \
+          public_keyring="$RUNNER_TEMP/apt-public-keyring.gpg"
+          gpg --batch --yes --dearmor \
+            --output "$public_keyring" _site/cockpit-archive-keyring.asc
+          test -s "$public_keyring"
+          gpgv --keyring "$public_keyring" \
             _site/dists/resolute/InRelease
           du -sh _site
           total_bytes="$(du -sb _site | awk '{print $1}')"
