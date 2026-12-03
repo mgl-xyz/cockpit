@@ -97,16 +97,13 @@ jobs:
           # Upstream enables the multi-host switcher on supported stable releases.
           # Resolute is Ubuntu 26.04 LTS, so include it without changing runtime dependencies.
           sed -i 's/bookworm jammy noble/bookworm jammy noble resolute/' "$builddir/debian/rules"
-          sed -i "1 s/(0-/( ${version}-/" "$builddir/debian/changelog"
-          sed -i "1 s/( ${version}-/(${version}-/" "$builddir/debian/changelog"
+          sed -i "1 s/(0-/(${version}-/" "$builddir/debian/changelog"
 
           cd "$builddir"
           dpkg-buildpackage -us -uc -b -j"$(nproc)"
           mkdir -p "$GITHUB_WORKSPACE/packages"
           find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.deb' -exec cp -v {} "$GITHUB_WORKSPACE/packages/" \;
           test -n "$(find "$GITHUB_WORKSPACE/packages" -maxdepth 1 -type f -name '*.deb' -print -quit)"
-          dpkg-scanpackages "$GITHUB_WORKSPACE/packages" /dev/null > "$GITHUB_WORKSPACE/packages/Packages"
-          gzip -kf "$GITHUB_WORKSPACE/packages/Packages"
 
       - name: Verify package metadata
         if: steps.existing.outputs.skip != 'true'
@@ -119,6 +116,27 @@ jobs:
           dpkg-scanpackages packages /dev/null >/dev/null
           ls -lh packages/
 
+      - name: Test installation and upgrade
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          set -euo pipefail
+          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt --jq 'sort_by(.publishedAt) | reverse | .[0].tagName')"
+          if [ -n "$previous" ] && [ "$previous" != "$TAG" ]; then
+            mkdir previous-packages
+            gh release download "$previous" --repo "$GITHUB_REPOSITORY" --dir previous-packages --pattern '*.deb'
+            if compgen -G 'previous-packages/*.deb' >/dev/null; then
+              sudo apt-get install -y ./previous-packages/*.deb
+              echo "Installed previous release $previous for upgrade testing."
+            fi
+          fi
+          sudo apt-get install -y ./packages/*.deb
+          sudo apt-get check
+          dpkg-query -W -f='${Package} ${Version} ${Status}\\n' 'cockpit*' | tee installed-packages.txt
+          grep -q 'install ok installed' installed-packages.txt
+
       - name: Publish release and retain two versions
         if: steps.existing.outputs.skip != 'true'
         env:
@@ -126,7 +144,7 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" packages/*.deb packages/Packages packages/Packages.gz \
+          gh release create "$TAG" packages/*.deb \
             --repo "$GITHUB_REPOSITORY" \
             --title "Cockpit $TAG for Ubuntu 26.04" \
             --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 26.04 LTS (Resolute)."
