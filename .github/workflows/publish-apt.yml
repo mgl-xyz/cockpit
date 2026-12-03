@@ -70,10 +70,14 @@ jobs:
           index_dir="_site/dists/resolute/main/binary-amd64"
           mkdir -p "$index_dir"
 
-          dpkg-scanpackages --multiversion _site/pool /dev/null > "$index_dir/Packages"
+          (
+            cd _site
+            dpkg-scanpackages --multiversion pool /dev/null > dists/resolute/main/binary-amd64/Packages
+          )
           gzip -9n -c "$index_dir/Packages" > "$index_dir/Packages.gz"
           test -s "$index_dir/Packages"
           grep -q '^Package: cockpit' "$index_dir/Packages"
+          grep -q '^Filename: pool/main/' "$index_dir/Packages"
 
           apt-ftparchive \
             -o APT::FTPArchive::Release::Origin="MGL Cockpit" \
