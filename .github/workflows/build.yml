@@ -3,6 +3,8 @@ name: Build Cockpit for Ubuntu 26.04
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "17 4 * * *"
@@ -48,6 +50,11 @@ jobs:
           TAG: ${{ steps.upstream.outputs.tag }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Pull request validation: build even if a release already exists."
+            exit 0
+          fi
           legacy_tag="${TAG#v}"
           if gh release view "${TAG}-resolute" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release view "$legacy_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -163,7 +170,7 @@ jobs:
           grep -q 'cockpit' installed-packages.txt
 
       - name: Publish release and retain two versions
-        if: steps.existing.outputs.skip != 'true'
+        if: steps.existing.outputs.skip != 'true' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.upstream.outputs.tag }}
