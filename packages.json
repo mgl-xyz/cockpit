@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "projects": [
+    {
+      "id": "cockpit",
+      "name": "Cockpit",
+      "upstream": "https://github.com/cockpit-project/cockpit",
+      "release_tag_prefix": "cockpit-",
+      "supported_suites": ["noble", "resolute"],
+      "architectures": ["amd64"],
+      "retained_releases_per_suite": 2
+    }
+  ]
+}
