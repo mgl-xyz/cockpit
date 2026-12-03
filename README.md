@@ -57,6 +57,27 @@ sudo apt upgrade
 
 The repository will contain only packages built for Ubuntu 26.04 (Resolute), and its signed APT metadata will be verified with the dedicated key above. The key is scoped to this repository; it does not add a globally trusted APT signing key.
 
+### Prefer this repository for all Cockpit packages
+
+If you want APT to select Cockpit packages only from this repository, add an optional pinning file after enabling the source:
+
+```bash
+sudo tee /etc/apt/preferences.d/cockpit-from-project.pref >/dev/null <<'EOF'
+Package: cockpit*
+Pin: origin "mgl-xyz.github.io"
+Pin-Priority: 1001
+
+Package: cockpit*
+Pin: origin "*"
+Pin-Priority: -1
+EOF
+
+sudo apt update
+apt-cache policy cockpit cockpit-bridge cockpit-ws
+```
+
+This makes packages matching `cockpit*` from this host the preferred candidates and rejects matching packages from other APT hosts. It does not prevent the system administrator (root) from manually installing a local `.deb`, changing APT preferences, or removing the pin.
+
 ## Manual package installation (temporary)
 
 Until the signed APT repository is published, download all `.deb` assets from the latest GitHub Release and install them together:
