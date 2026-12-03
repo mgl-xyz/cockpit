@@ -1,0 +1,142 @@
+name: Build Cockpit for Ubuntu 26.04
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if this upstream version is already published
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cockpit-ubuntu-26.04-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build latest upstream release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout packaging repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install build tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends             ca-certificates curl devscripts equivs git jq xz-utils
+
+      - name: Resolve latest upstream release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh api repos/cockpit-project/cockpit/releases/latest --jq .tag_name)"
+          test -n "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Upstream Cockpit release: $tag"
+
+      - name: Skip an already published release
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+          FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "$FORCE" != "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Release $TAG is already published."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download upstream source release
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          set -euo pipefail
+          asset="cockpit-${TAG}.tar.xz"
+          url="$(gh api "repos/cockpit-project/cockpit/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$asset\") | .browser_download_url")"
+          test -n "$url"
+          curl --fail --location --retry 3 "$url" --output "$asset"
+          mkdir upstream
+          tar -xJf "$asset" -C upstream --strip-components=1
+          test -f upstream/tools/debian/control
+          echo "Downloaded $asset"
+
+      - name: Install upstream build dependencies
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          sudo mk-build-deps --install --remove \
+            --tool 'apt-get -y --no-install-recommends' \
+            upstream/tools/debian/control
+
+      - name: Build Debian packages
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          builddir="$RUNNER_TEMP/cockpit-build"
+          mkdir -p "$builddir"
+          tar -xJf "cockpit-${TAG}.tar.xz" --strip-components=1 -C "$builddir"
+          cp -a "$builddir/tools/debian" "$builddir/debian"
+
+          # Upstream enables the multi-host switcher on supported stable releases.
+          # Resolute is Ubuntu 26.04 LTS, so include it without changing runtime dependencies.
+          sed -i 's/bookworm jammy noble/bookworm jammy noble resolute/' "$builddir/debian/rules"
+          sed -i "1 s/(0-/( ${version}-/" "$builddir/debian/changelog"
+          sed -i "1 s/( ${version}-/(${version}-/" "$builddir/debian/changelog"
+
+          cd "$builddir"
+          dpkg-buildpackage -us -uc -b -j"$(nproc)"
+          mkdir -p "$GITHUB_WORKSPACE/packages"
+          find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.deb' -exec cp -v {} "$GITHUB_WORKSPACE/packages/" \;
+          test -n "$(find "$GITHUB_WORKSPACE/packages" -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          dpkg-scanpackages "$GITHUB_WORKSPACE/packages" /dev/null > "$GITHUB_WORKSPACE/packages/Packages"
+          gzip -kf "$GITHUB_WORKSPACE/packages/Packages"
+
+      - name: Verify package metadata
+        if: steps.existing.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          for package in packages/*.deb; do
+            dpkg-deb --info "$package" >/dev/null
+            dpkg-deb --contents "$package" >/dev/null
+          done
+          dpkg-scanpackages packages /dev/null >/dev/null
+          ls -lh packages/
+
+      - name: Publish release and retain two versions
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" packages/*.deb packages/Packages packages/Packages.gz \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Cockpit $TAG for Ubuntu 26.04" \
+            --notes "Built from the official Cockpit $TAG upstream source release for Ubuntu 26.04 LTS (Resolute)."
+
+          mapfile -t old_releases < <(
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
+              --json tagName,publishedAt \
+              --jq 'sort_by(.publishedAt) | reverse | .[2:][] | .tagName'
+          )
+          for old_tag in "${old_releases[@]}"; do
+            echo "Removing old release: $old_tag"
+            gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done
