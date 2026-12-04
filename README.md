@@ -11,7 +11,7 @@ This is a curated package repository, not a mirror of Ubuntu or Debian. Packages
 - Ubuntu 24.04 LTS (Noble), amd64
 - Ubuntu 26.04 LTS (Resolute), amd64
 
-Each Ubuntu release has its own APT suite. Configure only the suite matching the installed Ubuntu version.
+The installation instructions detect the Ubuntu codename and architecture automatically. Only supported suites and architectures are accepted.
 
 ## Projects
 
@@ -24,25 +24,46 @@ Additional projects such as NUT can be added without changing the APT client con
 ## Add the repository
 
 ~~~bash
-sudo install -d -m 0755 /etc/apt/keyrings
+set -e
 
-curl -fsSLo /etc/apt/keyrings/mgl-archive-keyring.asc \
-  https://mirrors.mgl.xyz/mgl-archive-keyring.asc
+. /etc/os-release
+CODENAME="${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}"
+ARCH="$(dpkg --print-architecture)"
+
+case "$CODENAME" in
+  noble|resolute) ;;
+  *)
+    echo "Unsupported Ubuntu release: ${CODENAME:-unknown}" >&2
+    exit 1
+    ;;
+esac
+
+case "$ARCH" in
+  amd64) ;;
+  *)
+    echo "Unsupported architecture: $ARCH" >&2
+    exit 1
+    ;;
+esac
+
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://mirrors.mgl.xyz/mgl-archive-keyring.asc \
+  -o /etc/apt/keyrings/mgl-archive-keyring.asc
 sudo chmod 0644 /etc/apt/keyrings/mgl-archive-keyring.asc
 
-sudo tee /etc/apt/sources.list.d/mgl-packages.sources >/dev/null <<'EOF'
+sudo tee /etc/apt/sources.list.d/mgl-packages.sources >/dev/null <<EOF
 Types: deb
 URIs: https://mirrors.mgl.xyz/
-Suites: noble
+Suites: $CODENAME
 Components: main
-Architectures: amd64
+Architectures: $ARCH
 Signed-By: /etc/apt/keyrings/mgl-archive-keyring.asc
 EOF
 
 sudo apt update
 ~~~
 
-For Ubuntu 26.04, change the suite from noble to resolute.
+The same command selects `noble` on Ubuntu 24.04 and `resolute` on Ubuntu 26.04. No manual suite substitution is required.
 
 Then install the package you need, for example:
 
