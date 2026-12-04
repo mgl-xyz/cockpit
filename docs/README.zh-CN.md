@@ -11,7 +11,7 @@ MGL 自行构建和维护的开源软件包仓库。
 - Ubuntu 24.04 LTS（Noble），amd64
 - Ubuntu 26.04 LTS（Resolute），amd64
 
-每个 Ubuntu 版本使用独立 Suite。客户端只配置与自身系统版本对应的 Suite。
+安装命令会自动识别 Ubuntu 发行版代号和系统架构，只接受当前仓库实际支持的版本及架构。
 
 ## 软件项目
 
@@ -23,46 +23,52 @@ MGL 自行构建和维护的开源软件包仓库。
 
 ## 配置软件源
 
-### 1. 安装仓库公钥
+下面是一套完整命令，自动识别系统版本，不需要手动选择 Noble 或 Resolute：
 
 ~~~bash
-sudo install -d -m 0755 /etc/apt/keyrings
+set -e
 
-curl -fsSLo /etc/apt/keyrings/mgl-archive-keyring.asc \
-  https://mirrors.mgl.xyz/mgl-archive-keyring.asc
+. /etc/os-release
+CODENAME="${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}"
+ARCH="$(dpkg --print-architecture)"
+
+case "$CODENAME" in
+  noble|resolute) ;;
+  *)
+    echo "不支持的 Ubuntu 版本： ${CODENAME:-unknown}" >&2
+    exit 1
+    ;;
+esac
+
+case "$ARCH" in
+  amd64) ;;
+  *)
+    echo "不支持的系统架构： $ARCH" >&2
+    exit 1
+    ;;
+esac
+
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://mirrors.mgl.xyz/mgl-archive-keyring.asc \
+  -o /etc/apt/keyrings/mgl-archive-keyring.asc
 sudo chmod 0644 /etc/apt/keyrings/mgl-archive-keyring.asc
-~~~
 
-### 2. 添加 APT 源
-
-Ubuntu 24.04 使用 noble：
-
-~~~bash
-sudo tee /etc/apt/sources.list.d/mgl-packages.sources >/dev/null <<'EOF'
+sudo tee /etc/apt/sources.list.d/mgl-packages.sources >/dev/null <<EOF
 Types: deb
 URIs: https://mirrors.mgl.xyz/
-Suites: noble
+Suites: $CODENAME
 Components: main
-Architectures: amd64
+Architectures: $ARCH
 Signed-By: /etc/apt/keyrings/mgl-archive-keyring.asc
 EOF
-~~~
 
-Ubuntu 26.04 将 Suite 改为 resolute。
-
-### 3. 更新索引并安装软件
-
-~~~bash
 sudo apt update
-sudo apt install cockpit
 ~~~
 
-后续正常升级：
+自动识别结果：
 
-~~~bash
-sudo apt update
-sudo apt upgrade
-~~~
+- Ubuntu 24.04：使用 `noble`。
+- Ubuntu 26.04：使用 `resolute`。
 
 ## 仓库设计
 
