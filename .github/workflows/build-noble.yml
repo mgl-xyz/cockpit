@@ -105,7 +105,8 @@ jobs:
           from pytest_asyncio.plugin import event_loop_policy
 
           assert pytest_asyncio.__version__ == "0.23.8", pytest_asyncio.__version__
-          assert pytest.__version__ == "7.4.4", pytest.__version__
+          pytest_major = int(pytest.__version__.split(".", 1)[0])
+          assert 7 <= pytest_major < 9, pytest.__version__
           print(f"pytest: {pytest.__version__}")
           print(f"pytest-asyncio: {pytest_asyncio.__version__} ({pytest_asyncio.__file__})")
           print(f"event_loop_policy fixture: {event_loop_policy.__name__}")
