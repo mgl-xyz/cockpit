@@ -91,14 +91,18 @@ jobs:
             --tool 'apt-get -y --no-install-recommends' \
             upstream/tools/debian/control
 
-      # Ubuntu 24.04 ships pytest-asyncio 0.20.3, which predates the
-      # event_loop_policy fixture used by Cockpit's systemd_ctypes tests.
-      # 0.23.8 supports Python 3.12 and the distro's pytest 7.4.x.
-      - name: Upgrade pytest-asyncio for custom event loop policy support
+      # Ubuntu 24.04 installs pytest-asyncio as a Debian package. It has no
+      # pip RECORD file, so pip cannot uninstall it. --ignore-installed
+      # overlays the newer wheel in /usr/local without removing the APT package.
+      - name: Install pytest-asyncio without uninstalling the Debian package
         if: steps.existing.outputs.skip != 'true'
         run: |
           set -euo pipefail
-          sudo python3 -m pip install --break-system-packages --no-deps --upgrade "pytest-asyncio==0.23.8"
+          sudo python3 -m pip install \
+            --break-system-packages \
+            --ignore-installed \
+            --no-deps \
+            "pytest-asyncio==0.23.8"
           python3 - <<'PY'
           import pytest
           import pytest_asyncio
