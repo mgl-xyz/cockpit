@@ -35,7 +35,7 @@ ARCH="$(dpkg --print-architecture)"
 case "$CODENAME" in
   noble|resolute) ;;
   *)
-    echo "不支持的 Ubuntu 版本： ${CODENAME:-unknown}" >&2
+    echo "不支持的 Ubuntu 版本：${CODENAME:-unknown}" >&2
     exit 1
     ;;
 esac
@@ -43,7 +43,7 @@ esac
 case "$ARCH" in
   amd64) ;;
   *)
-    echo "不支持的系统架构： $ARCH" >&2
+    echo "不支持的系统架构：$ARCH" >&2
     exit 1
     ;;
 esac
