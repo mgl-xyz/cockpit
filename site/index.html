@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="MGL Packages — a signed, independently maintained APT repository for selected open-source software on Ubuntu.">
+  <title>MGL Packages — Independent APT Repository</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#e8edf6;background:#0b1020;font-synthesis:none;text-rendering:optimizeLegibility}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -15%,#18366a 0,transparent 42%),#0b1020;color:#e8edf6;line-height:1.65}
+    a{color:#8db8ff;text-decoration:none}a:hover{text-decoration:underline}.wrap{width:min(1080px,calc(100% - 40px));margin:auto}
+    header{display:flex;align-items:center;justify-content:space-between;padding:24px 0;border-bottom:1px solid #253149}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.02em;color:#fff}.mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#5aa2ff,#2754bc);display:grid;place-items:center;font-weight:900;color:white}
+    .lang{background:#151e32;border:1px solid #34425e;color:#e8edf6;padding:8px 12px;border-radius:9px;font:inherit;cursor:pointer}
+    .hero{padding:76px 0 54px;max-width:850px}.eyebrow{color:#8db8ff;font-size:.82rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase}
+    h1{font-size:clamp(2.5rem,7vw,4.8rem);line-height:1.08;letter-spacing:-.045em;margin:18px 0 22px;color:#fff}
+    .lead{font-size:1.2rem;color:#bdc9dc;max-width:760px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+    .btn{display:inline-flex;align-items:center;padding:11px 17px;border-radius:10px;font-weight:700;background:#3478e5;color:white}.btn.secondary{background:#18243a;border:1px solid #354766;color:#dce8ff}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0 58px}.card{background:#111a2c;border:1px solid #27344d;border-radius:16px;padding:22px}.card h3{margin:0 0 8px;color:#fff}.card p{margin:0;color:#aebbd0}
+    section{padding:28px 0 36px;border-top:1px solid #253149}h2{font-size:1.75rem;letter-spacing:-.025em;margin:0 0 14px;color:#fff}
+    p{color:#bdc9dc}.platforms{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.pill{border:1px solid #344766;background:#142039;padding:7px 12px;border-radius:999px;color:#dce8ff;font-size:.92rem}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#070c17;border:1px solid #293650;padding:18px;border-radius:12px;color:#d9e6fa;font-size:.9rem;line-height:1.55}
+    .note{border-left:3px solid #5b9bff;padding:4px 0 4px 16px;color:#aebbd0}.muted{color:#8998b1}footer{padding:28px 0 44px;border-top:1px solid #253149;color:#8998b1;font-size:.9rem}
+    @media(max-width:720px){.grid{grid-template-columns:1fr}.hero{padding:54px 0 38px}header{padding:17px 0}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/" aria-label="MGL Packages home"><span class="mark">M</span><span>MGL Packages</span></a>
+    <button class="lang" id="language" type="button" aria-label="Switch language">中文</button>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="eyebrow" data-i18n="eyebrow">Independent APT repository</div>
+      <h1 data-i18n="headline">A simpler way to install and maintain selected software on Ubuntu.</h1>
+      <p class="lead" data-i18n="lead">MGL Packages builds, tests and distributes selected open-source projects as signed Debian packages. Install and update them with the APT tools you already use.</p>
+      <div class="actions">
+        <a class="btn" href="#install" data-i18n="installBtn">Installation guide</a>
+        <a class="btn secondary" href="https://github.com/mgl-xyz/cockpit" data-i18n="sourceBtn">View source on GitHub</a>
+      </div>
+    </div>
+    <div class="grid">
+      <article class="card"><h3 data-i18n="card1Title">Built for Ubuntu</h3><p data-i18n="card1Text">Packages are built for explicitly supported Ubuntu releases and CPU architectures, rather than copied from an unrelated distribution.</p></article>
+      <article class="card"><h3 data-i18n="card2Title">Tested before publishing</h3><p data-i18n="card2Text">Build workflows validate package metadata and test installation and upgrades before a release is published.</p></article>
+      <article class="card"><h3 data-i18n="card3Title">Signed APT metadata</h3><p data-i18n="card3Text">Repository indexes are signed and can be verified by APT using the dedicated MGL archive key.</p></article>
+    </div>
+    <section id="purpose">
+      <h2 data-i18n="purposeTitle">Why does this repository exist?</h2>
+      <p data-i18n="purposeText">Some useful upstream projects do not provide packages tailored to every Ubuntu release, or their official packages may not match the versions and maintenance workflow needed here. MGL maintains a small, curated packaging pipeline: track upstream source releases, build native Debian packages, test them, and publish them through one stable APT endpoint. This avoids manual downloads and gives users normal apt update and apt upgrade behavior.</p>
+      <p class="note" data-i18n="scopeText">This is not a mirror of Ubuntu or Debian. It does not replace official system repositories or host the complete Ubuntu archive. Only the projects listed in this repository are provided.</p>
+    </section>
+    <section id="platforms">
+      <h2 data-i18n="platformTitle">Supported platforms</h2>
+      <div class="platforms"><span class="pill">Ubuntu 24.04 LTS · Noble</span><span class="pill">Ubuntu 26.04 LTS · Resolute</span><span class="pill">amd64</span><span class="pill">arm64</span></div>
+      <p data-i18n="projectsText">Currently available project: Cockpit. The catalog is designed to support additional projects such as NUT through the same repository endpoint.</p>
+    </section>
+    <section id="install">
+      <h2 data-i18n="installTitle">Add the MGL APT repository</h2>
+      <p data-i18n="installText">Run this on a supported Ubuntu system. The command detects the Ubuntu codename and CPU architecture automatically.</p>
+      <pre><code>set -e
+. /etc/os-release
+CODENAME="${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}"
+ARCH="$(dpkg --print-architecture)"
+
+case "$CODENAME" in
+  noble|resolute) ;;
+  *) echo "Unsupported Ubuntu release: $CODENAME" >&2; exit 1 ;;
+esac
+case "$ARCH" in
+  amd64|arm64) ;;
+  *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+esac
+
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://mirrors.mgl.xyz/mgl-archive-keyring.asc \
+  -o /etc/apt/keyrings/mgl-archive-keyring.asc
+sudo chmod 0644 /etc/apt/keyrings/mgl-archive-keyring.asc
+
+sudo tee /etc/apt/sources.list.d/mgl-packages.sources >/dev/null &lt;&lt;EOF
+Types: deb
+URIs: https://mirrors.mgl.xyz/
+Suites: $CODENAME
+Components: main
+Architectures: $ARCH
+Signed-By: /etc/apt/keyrings/mgl-archive-keyring.asc
+EOF
+
+sudo apt update</code></pre>
+      <p data-i18n="installAfter">Then install a package, for example:</p>
+      <pre><code>sudo apt install cockpit
+sudo apt update
+sudo apt upgrade</code></pre>
+      <p class="muted" data-i18n="keyText">APT verifies signed repository metadata with the MGL archive key. No trusted=yes setting or global trust override is needed.</p>
+    </section>
+    <section>
+      <h2 data-i18n="workflowTitle">How package updates work</h2>
+      <p data-i18n="workflowText">The project workflows periodically check upstream releases. When a new version is available, the relevant Ubuntu build jobs create and test packages for supported architectures. The publisher collects retained releases, generates per-Ubuntu and per-architecture indexes, signs the metadata, and deploys the repository.</p>
+      <p><a href="https://github.com/mgl-xyz/cockpit" data-i18n="repoLink">Browse project source, build workflows and release packages on GitHub</a></p>
+    </section>
+  </main>
+  <footer><span>© MGL Packages</span> · <span data-i18n="footer">Independent community-maintained package repository. Not affiliated with Ubuntu or upstream projects.</span></footer>
+</div>
+<script>
+(() => {
+  const messages = {
+    en: {
+      eyebrow:"Independent APT repository",
+      headline:"A simpler way to install and maintain selected software on Ubuntu.",
+      lead:"MGL Packages builds, tests and distributes selected open-source projects as signed Debian packages. Install and update them with the APT tools you already use.",
+      installBtn:"Installation guide",sourceBtn:"View source on GitHub",
+      card1Title:"Built for Ubuntu",card1Text:"Packages are built for explicitly supported Ubuntu releases and CPU architectures, rather than copied from an unrelated distribution.",
+      card2Title:"Tested before publishing",card2Text:"Build workflows validate package metadata and test installation and upgrades before a release is published.",
+      card3Title:"Signed APT metadata",card3Text:"Repository indexes are signed and can be verified by APT using the dedicated MGL archive key.",
+      purposeTitle:"Why does this repository exist?",purposeText:"Some useful upstream projects do not provide packages tailored to every Ubuntu release, or their official packages may not match the versions and maintenance workflow needed here. MGL maintains a small, curated packaging pipeline: track upstream source releases, build native Debian packages, test them, and publish them through one stable APT endpoint. This avoids manual downloads and gives users normal apt update and apt upgrade behavior.",
+      scopeText:"This is not a mirror of Ubuntu or Debian. It does not replace official system repositories or host the complete Ubuntu archive. Only the projects listed in this repository are provided.",
+      platformTitle:"Supported platforms",projectsText:"Currently available project: Cockpit. The catalog is designed to support additional projects such as NUT through the same repository endpoint.",
+      installTitle:"Add the MGL APT repository",installText:"Run this on a supported Ubuntu system. The command detects the Ubuntu codename and CPU architecture automatically.",
+      installAfter:"Then install a package, for example:",keyText:"APT verifies signed repository metadata with the MGL archive key. No trusted=yes setting or global trust override is needed.",
+      workflowTitle:"How package updates work",workflowText:"The project workflows periodically check upstream releases. When a new version is available, the relevant Ubuntu build jobs create and test packages for supported architectures. The publisher collects retained releases, generates per-Ubuntu and per-architecture indexes, signs the metadata, and deploys the repository.",
+      repoLink:"Browse project source, build workflows and release packages on GitHub",
+      footer:"Independent community-maintained package repository. Not affiliated with Ubuntu or upstream projects."
+    },
+    zh: {
+      eyebrow:"独立维护的 APT 软件源",
+      headline:"让 Ubuntu 上的软件安装与更新更简单。",
+      lead:"MGL Packages 为精选开源项目构建、测试并发布经过签名的 Debian 软件包。你可以继续使用熟悉的 APT 命令安装和更新软件。",
+      installBtn:"查看安装说明",sourceBtn:"在 GitHub 查看源码",
+      card1Title:"面向 Ubuntu 构建",card1Text:"针对明确支持的 Ubuntu 版本和 CPU 架构原生构建，而不是从其他发行版直接搬运软件包。",
+      card2Title:"发布前经过测试",card2Text:"构建流程会验证软件包元数据，并测试安装与升级，再发布软件包。",
+      card3Title:"APT 元数据签名",card3Text:"软件源索引经过签名，APT 可以使用专用的 MGL 仓库公钥验证。",
+      purposeTitle:"这个仓库存在的意义是什么？",purposeText:"一些有用的上游开源项目并未为每个 Ubuntu 版本提供合适的软件包，或者其官方包版本与维护方式不符合实际需求。MGL 维护一套精选的软件打包流程：跟踪上游源码版本，针对目标 Ubuntu 版本构建原生 Debian 软件包，完成测试后，通过统一稳定的 APT 地址发布。这样用户无需手动下载和管理零散安装包，就能使用标准的 apt update、apt upgrade 管理软件。",
+      scopeText:"本仓库不是 Ubuntu 或 Debian 的镜像源，不会替代系统官方软件源，也不提供完整的 Ubuntu 软件仓库。这里只发布项目列表中明确提供的软件。",
+      platformTitle:"支持的平台",projectsText:"目前提供 Cockpit。仓库设计支持后续通过同一个软件源地址增加 NUT 等其他项目。",
+      installTitle:"添加 MGL APT 软件源",installText:"在受支持的 Ubuntu 系统中执行以下命令。脚本会自动识别 Ubuntu 版本代号和 CPU 架构。",
+      installAfter:"然后安装需要的软件，例如：",keyText:"APT 使用 MGL 仓库公钥验证已签名的软件源元数据，无需设置 trusted=yes，也不会修改系统全局信任配置。",
+      workflowTitle:"软件包如何更新",workflowText:"项目工作流会定期检查上游版本。发现新版本后，对应 Ubuntu 构建任务会为支持的架构构建并测试软件包。发布流程收集保留版本，分别生成 Ubuntu 版本和 CPU 架构索引，对元数据签名后部署整个软件源。",
+      repoLink:"在 GitHub 查看项目源码、构建工作流和发布的软件包",
+      footer:"由社区独立维护的软件包仓库，与 Ubuntu 及上游项目均无隶属关系。"
+    }
+  };
+  const button = document.getElementById("language");
+  const setLanguage = (lang, save) => {
+    const chosen = lang === "zh" ? "zh" : "en";
+    document.documentElement.lang = chosen === "zh" ? "zh-CN" : "en";
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const key = el.dataset.i18n;
+      if (messages[chosen][key]) el.textContent = messages[chosen][key];
+    });
+    button.textContent = chosen === "zh" ? "English" : "中文";
+    button.setAttribute("aria-label", chosen === "zh" ? "切换到英文" : "Switch to Chinese");
+    if (save) { try { localStorage.setItem("mgl-packages-language", chosen); } catch (_) {} }
+  };
+  let saved = "";
+  try { saved = localStorage.getItem("mgl-packages-language") || ""; } catch (_) {}
+  const browserLang = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+  const initial = saved || (browserLang.toLowerCase().startsWith("zh") ? "zh" : "en");
+  setLanguage(initial, false);
+  button.addEventListener("click", () => {
+    const next = document.documentElement.lang.startsWith("zh") ? "en" : "zh";
+    setLanguage(next, true);
+  });
+})();
+</script>
+</body>
+</html>
