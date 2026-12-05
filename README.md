@@ -135,6 +135,6 @@ The project catalog is maintained in packages.json. To add a project:
 1. Add its metadata to packages.json.
 2. Add independent Noble and Resolute build workflows, each using a native amd64/arm64 matrix (or only the suites it supports).
 3. Publish .deb files as GitHub Releases using tags of the form project-version-suite, for example nut-2.8.3-noble.
-4. Trigger the Publish signed MGL APT repository workflow after publishing a release.
+4. Trigger the Publish signed mGL APT repository workflow after publishing a release.
 
 The publisher discovers releases from the catalog and does not need project-specific changes.

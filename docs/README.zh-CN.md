@@ -119,6 +119,6 @@ sudo apt install cockpit
 1. 在 packages.json 中增加项目元数据。
 2. 为该项目增加独立的 Ubuntu 构建 Workflow。
 3. 发布 .deb 文件到 GitHub Release，Tag 使用 project-version-suite 格式，例如 nut-2.8.3-noble。
-4. Release 发布后触发 Publish signed MGL APT repository。
+4. Release 发布后触发 Publish signed mGL APT repository。
 
 统一发布器根据项目清单自动发现 Release，不需要为每个项目重复编写 APT 索引发布逻辑。
