@@ -82,7 +82,6 @@ const suiteLine=suite==="auto"?'CODENAME="$(. /etc/os-release; printf "%s" "$VER
 const archLine=arch==="auto"?'ARCH="$(dpkg --print-architecture)"':'ARCH="'+arch+'"';
 return ["set -euo pipefail",". /etc/os-release",suiteLine,archLine,"","case \"$CODENAME\" in","  noble|resolute) ;;",'  *) echo "Unsupported Ubuntu release: $CODENAME" >&2; exit 1 ;;',"esac",'case "$ARCH" in',"  amd64|arm64) ;;",'  *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;',"esac","","sudo install -m 0755 -d /etc/apt/keyrings","sudo curl -fsSL https://mirrors.mgl.xyz/mgl-archive-keyring.asc \\","  -o /etc/apt/keyrings/mgl-archive-keyring.asc","sudo chmod 0644 /etc/apt/keyrings/mgl-archive-keyring.asc","","sudo tee /etc/apt/sources.list.d/mgl-packages.sources >/dev/null <<EOF","Types: deb","URIs: https://mirrors.mgl.xyz/","Suites: $CODENAME","Components: main","Architectures: $ARCH","Signed-By: /etc/apt/keyrings/mgl-archive-keyring.asc","EOF","","sudo apt update"].join("\n");
 }
-function currentCommands(){if(mode==="setup")return setupCommands();if(mode==="install")return "sudo apt update\nsudo apt install cockpit";return "sudo apt update\nsudo apt upgrade";}
 function render(){
 document.getElementById("command-output").textContent=setupCommands();
 document.querySelectorAll("[data-suite]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.suite===suite)));
