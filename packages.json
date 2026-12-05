@@ -7,7 +7,7 @@
       "upstream": "https://github.com/cockpit-project/cockpit",
       "release_tag_prefix": "cockpit-",
       "supported_suites": ["noble", "resolute"],
-      "architectures": ["amd64"],
+      "architectures": ["amd64", "arm64"],
       "retained_releases_per_suite": 2
     }
   ]

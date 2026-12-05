@@ -58,40 +58,45 @@ jobs:
                   echo "Release $tag contains no Debian packages." >&2
                   exit 1
                 fi
-                cp -v "$release_dir"/*.deb "$package_dir/"
+                for deb in "$release_dir"/*.deb; do
+                  arch="$(dpkg-deb -f "$deb" Architecture)"
+                  case "$arch" in amd64|arm64|all) ;; *) echo "Unsupported package architecture $arch in $deb" >&2; exit 1 ;; esac
+                  cp -v "$deb" "$package_dir/"
+                done
               done
             done
           done < <(jq -r '.projects[].id' packages.json)
 
-      - name: Generate Ubuntu suite indexes and Release metadata
+      - name: Generate Ubuntu suite and architecture indexes and Release metadata
         run: |
           set -euo pipefail
+          cp CNAME _site/CNAME
+          cp mgl-archive-keyring.asc _site/mgl-archive-keyring.asc
+          cp mgl-archive-keyring.asc _site/cockpit-archive-keyring.asc
+          architectures="$(jq -r '[.projects[].architectures[]] | unique | join(" ")' packages.json)"
+          test -n "$architectures"
           for suite in noble resolute; do
-            index_dir="_site/dists/$suite/main/binary-amd64"
-            mkdir -p "$index_dir"
-            if ! find "_site/pool/main/$suite" -type f -name '*.deb' -print -quit 2>/dev/null | grep -q .; then
-              echo "No package artifacts for $suite; skipping."
-              continue
-            fi
-            (cd _site && dpkg-scanpackages --multiversion "pool/main/$suite" /dev/null > "dists/$suite/main/binary-amd64/Packages")
-            gzip -9n -c "$index_dir/Packages" > "$index_dir/Packages.gz"
-            test -s "$index_dir/Packages"
-            grep -q '^Package: ' "$index_dir/Packages"
-            grep -q "^Filename: pool/main/$suite/" "$index_dir/Packages"
+            for arch in $architectures; do
+              index_dir="_site/dists/$suite/main/binary-$arch"
+              mkdir -p "$index_dir"
+              (cd _site && dpkg-scanpackages --arch "$arch" --multiversion "pool/main/$suite" /dev/null > "dists/$suite/main/binary-$arch/Packages")
+              gzip -9n -c "$index_dir/Packages" > "$index_dir/Packages.gz"
+              test -s "$index_dir/Packages"
+              grep -q '^Package: ' "$index_dir/Packages"
+              grep -q "^Filename: pool/main/$suite/" "$index_dir/Packages"
+              grep -Eq "^Architecture: ($arch|all)$" "$index_dir/Packages"
+              awk -v arch="$arch" '/^Architecture: / && $2 != arch && $2 != "all" { exit 1 }' "$index_dir/Packages"
+            done
             apt-ftparchive \
               -o APT::FTPArchive::Release::Origin="MGL Packages" \
               -o APT::FTPArchive::Release::Label="MGL Packages" \
               -o APT::FTPArchive::Release::Suite="$suite" \
               -o APT::FTPArchive::Release::Codename="$suite" \
-              -o APT::FTPArchive::Release::Architectures="amd64" \
+              -o APT::FTPArchive::Release::Architectures="$architectures" \
               -o APT::FTPArchive::Release::Components="main" \
               -o APT::FTPArchive::Release::Description="MGL self-built packages for Ubuntu $suite" \
               release "_site/dists/$suite" > "_site/dists/$suite/Release"
           done
-          cp CNAME _site/CNAME
-          cp mgl-archive-keyring.asc _site/mgl-archive-keyring.asc
-          # Keep the previous public-key filename available during migration.
-          cp mgl-archive-keyring.asc _site/cockpit-archive-keyring.asc
 
       - name: Verify signing key matches the published public key
         env:
@@ -140,7 +145,8 @@ jobs:
           for suite in noble resolute; do
             release_file="_site/dists/$suite/InRelease"
             [ -s "$release_file" ] || continue
-            test -s "_site/dists/$suite/main/binary-amd64/Packages.gz"
+            architectures="$(jq -r '[.projects[].architectures[]] | unique | join(" ")' packages.json)"
+            for arch in $architectures; do test -s "_site/dists/$suite/main/binary-$arch/Packages.gz"; done
             test -s "_site/dists/$suite/Release.gpg"
             gpgv --keyring "$public_keyring" "$release_file"
             grep -q "^Codename: $suite$" "_site/dists/$suite/Release"
