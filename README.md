@@ -8,10 +8,10 @@ This is a curated package repository, not a mirror of Ubuntu or Debian. Packages
 
 ## Supported platforms
 
-- Ubuntu 24.04 LTS (Noble), amd64
-- Ubuntu 26.04 LTS (Resolute), amd64
+- Ubuntu 24.04 LTS (Noble), amd64 and arm64
+- Ubuntu 26.04 LTS (Resolute), amd64 and arm64
 
-The installation instructions detect the Ubuntu codename and architecture automatically. Only supported suites and architectures are accepted.
+The installation instructions detect the Ubuntu codename and architecture automatically. Both amd64 and arm64 are supported for each listed suite.
 
 ## Projects
 
@@ -39,7 +39,7 @@ case "$CODENAME" in
 esac
 
 case "$ARCH" in
-  amd64) ;;
+  amd64|arm64) ;;
   *)
     echo "Unsupported architecture: $ARCH" >&2
     exit 1
@@ -84,7 +84,7 @@ sudo apt upgrade
 - Upstream release checks run daily; unchanged versions are skipped.
 - New releases are built, validated, installation-tested and upgrade-tested before publication.
 - Each project/suite retains its two latest successful package releases.
-- A single publisher aggregates all retained packages, generates independent noble and resolute indexes, signs the metadata, and deploys the complete site atomically.
+- A single publisher aggregates all retained packages, generates independent noble/amd64, noble/arm64, resolute/amd64 and resolute/arm64 indexes, signs the metadata, and deploys the complete site atomically.
 - Repository metadata is signed with the MGL APT archive key. The private key and passphrase remain in GitHub Actions secrets.
 
 ## Security and scope
@@ -99,7 +99,7 @@ sudo apt upgrade
 The project catalog is maintained in packages.json. To add a project:
 
 1. Add its metadata to packages.json.
-2. Add independent Noble and Resolute build workflows (or only the suites it supports).
+2. Add independent Noble and Resolute build workflows, each using a native amd64/arm64 matrix (or only the suites it supports).
 3. Publish .deb files as GitHub Releases using tags of the form project-version-suite, for example nut-2.8.3-noble.
 4. Trigger the Publish signed MGL APT repository workflow after publishing a release.
 
