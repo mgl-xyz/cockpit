@@ -1,10 +1,14 @@
 # MGL Packages
 
-MGL's self-built APT repository for selected open-source software.
+**MGL Packages** is an independently maintained APT repository for selected open-source software on supported Ubuntu releases.
 
-**APT repository:** https://mirrors.mgl.xyz/
+**Repository website and installation guide:** https://mirrors.mgl.xyz/
 
-This is a curated package repository, not a mirror of Ubuntu or Debian. Packages are built from upstream source releases and published as signed Debian packages.
+**APT endpoint:** https://mirrors.mgl.xyz/
+
+The purpose is to make selected upstream software easier to install and maintain on Ubuntu: MGL tracks upstream source releases, builds Debian packages for supported Ubuntu versions and CPU architectures, tests installation and upgrades, then publishes signed APT metadata. Users install and update supported software through the standard `apt` workflow instead of downloading and managing package files manually.
+
+This is **not** an Ubuntu/Debian mirror, does not replace the official Ubuntu repositories, and does not rebuild or host the entire Ubuntu archive. It is a curated third-party repository for the projects listed below. The repository currently packages Cockpit and is designed to add other projects (for example, NUT) without changing the APT client configuration.
 
 ## Supported platforms
 
