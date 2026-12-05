@@ -92,7 +92,7 @@ jobs:
               grep -Eq "^Architecture: ($arch|all)$" "$index_dir/Packages"
               awk -v arch="$arch" '/^Architecture: / && $2 != arch && $2 != "all" { exit 1 }' "$index_dir/Packages"
               # Fail closed if the core Cockpit web service package is missing.
-              awk -v wanted="cockpit-ws" -v arch="$arch" 'BEGIN { RS=""; FS="\\n" }
+              awk -v wanted="cockpit-ws" -v arch="$arch" 'BEGIN { RS=""; FS="\n" }
                 { package=""; architecture=""
                   for (i=1; i<=NF; i++) {
                     if ($i ~ /^Package: /) { sub(/^Package: /, "", $i); package=$i }
