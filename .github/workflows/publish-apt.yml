@@ -1,4 +1,4 @@
-name: Publish signed MGL APT repository
+name: Publish signed mGL APT repository
 
 on:
   push:
@@ -91,15 +91,28 @@ jobs:
               grep -q "^Filename: pool/main/$suite/" "$index_dir/Packages"
               grep -Eq "^Architecture: ($arch|all)$" "$index_dir/Packages"
               awk -v arch="$arch" '/^Architecture: / && $2 != arch && $2 != "all" { exit 1 }' "$index_dir/Packages"
+              # Fail closed if the core Cockpit web service package is missing.
+              awk -v wanted="cockpit-ws" -v arch="$arch" 'BEGIN { RS=""; FS="\\n" }
+                { package=""; architecture=""
+                  for (i=1; i<=NF; i++) {
+                    if ($i ~ /^Package: /) { sub(/^Package: /, "", $i); package=$i }
+                    if ($i ~ /^Architecture: /) { sub(/^Architecture: /, "", $i); architecture=$i }
+                  }
+                  if (package == wanted && architecture == arch) found=1
+                }
+                END { exit(found ? 0 : 1) }' "$index_dir/Packages" || {
+                  echo "Missing cockpit-ws for $suite/$arch in generated APT index." >&2
+                  exit 1
+                }
             done
             apt-ftparchive \
-              -o APT::FTPArchive::Release::Origin="MGL Packages" \
-              -o APT::FTPArchive::Release::Label="MGL Packages" \
+              -o APT::FTPArchive::Release::Origin="mGL Packages" \
+              -o APT::FTPArchive::Release::Label="mGL Packages" \
               -o APT::FTPArchive::Release::Suite="$suite" \
               -o APT::FTPArchive::Release::Codename="$suite" \
               -o APT::FTPArchive::Release::Architectures="$architectures" \
               -o APT::FTPArchive::Release::Components="main" \
-              -o APT::FTPArchive::Release::Description="MGL self-built packages for Ubuntu $suite" \
+              -o APT::FTPArchive::Release::Description="mGL self-built packages for Ubuntu $suite" \
               release "_site/dists/$suite" > "_site/dists/$suite/Release"
           done
 
@@ -172,7 +185,7 @@ jobs:
           path: _site
 
   deploy:
-    name: Deploy MGL APT repository to GitHub Pages
+    name: Deploy mGL APT repository to GitHub Pages
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

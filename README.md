@@ -1,12 +1,12 @@
-# MGL Packages
+# mGL Packages
 
-**MGL Packages** is an independently maintained APT repository for selected open-source software on supported Ubuntu releases.
+**mGL Packages** is an independently maintained APT repository for selected open-source software on supported Ubuntu releases.
 
 **Repository website and installation guide:** https://mirrors.mgl.xyz/
 
 **APT endpoint:** https://mirrors.mgl.xyz/
 
-The purpose is to make selected upstream software easier to install and maintain on Ubuntu: MGL tracks upstream source releases, builds Debian packages for supported Ubuntu versions and CPU architectures, tests installation and upgrades, then publishes signed APT metadata. Users install and update supported software through the standard `apt` workflow instead of downloading and managing package files manually.
+The purpose is to make selected upstream software easier to install and maintain on Ubuntu: mGL tracks upstream source releases, builds Debian packages for supported Ubuntu versions and CPU architectures, tests installation and upgrades, then publishes signed APT metadata. Users install and update supported software through the standard `apt` workflow instead of downloading and managing package files manually.
 
 This is **not** an Ubuntu/Debian mirror, does not replace the official Ubuntu repositories, and does not rebuild or host the entire Ubuntu archive. It is a curated third-party repository for the projects listed below. The repository currently packages Cockpit and is designed to add other projects (for example, NUT) without changing the APT client configuration.
 
@@ -82,6 +82,36 @@ sudo apt update
 sudo apt upgrade
 ~~~
 
+## Install and keep updates enabled
+
+After adding the repository, install Cockpit with:
+
+~~~bash
+sudo apt update
+sudo apt install cockpit
+~~~
+
+For future updates, keep `/etc/apt/sources.list.d/mgl-packages.sources` in place and run:
+
+~~~bash
+sudo apt update
+sudo apt upgrade
+~~~
+
+The mGL source must remain enabled for APT to discover newer mGL Cockpit builds. Do not delete the source file after installation; otherwise the system will stop receiving Cockpit updates from this repository. Ubuntu's official repositories should remain enabled because they provide system dependencies.
+
+### Upgrading an existing Cockpit installation
+
+You normally do **not** need to uninstall the existing `cockpit` packages first. Add the mGL source, refresh package indexes, and inspect the candidates:
+
+~~~bash
+sudo apt update
+apt policy cockpit cockpit-ws cockpit-bridge cockpit-system
+sudo apt install cockpit
+~~~
+
+Confirm that the candidate versions come from `https://mirrors.mgl.xyz/`. APT can then upgrade the installed packages in place. If a component has no candidate from the mGL source, do not force-remove the existing installation; first check that the repository has published that package for your Ubuntu suite and architecture.
+
 ## Repository architecture
 
 - Independent build workflows per project and Ubuntu suite.
@@ -89,7 +119,7 @@ sudo apt upgrade
 - New releases are built, validated, installation-tested and upgrade-tested before publication.
 - Each project/suite retains its two latest successful package releases.
 - A single publisher aggregates all retained packages, generates independent noble/amd64, noble/arm64, resolute/amd64 and resolute/arm64 indexes, signs the metadata, and deploys the complete site atomically.
-- Repository metadata is signed with the MGL APT archive key. The private key and passphrase remain in GitHub Actions secrets.
+- Repository metadata is signed with the mGL APT archive key. The private key and passphrase remain in GitHub Actions secrets.
 
 ## Security and scope
 
