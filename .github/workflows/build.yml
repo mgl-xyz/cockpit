@@ -288,7 +288,7 @@ jobs:
               if [ "$package_name" = "cockpit-ws" ] && [ "$package_arch" = "$arch" ]; then ws_found=true; fi
             done
             test "$ws_found" = true || { echo "No cockpit-ws package for $arch." >&2; exit 1; }
-          donee
+          done
           legacy_tag="${TAG#v}"
           if ! gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && gh release view "$legacy_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             release_tag="$legacy_tag"
